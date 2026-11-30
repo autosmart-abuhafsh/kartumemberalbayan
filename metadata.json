@@ -1,0 +1,6 @@
+{
+  "name": "AL BAYAN — Digital Member Card & Identity Management System",
+  "description": "Platform manajemen anggota, desain kartu identitas digital kustom, penerbitan kartu CR80, dan verifikasi QR Code resmi TPQ Tahfidz Al Bayan.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

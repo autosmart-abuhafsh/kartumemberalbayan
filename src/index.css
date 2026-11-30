@@ -1,0 +1,73 @@
+@import "tailwindcss";
+
+@theme {
+  --color-emerald-primary: #176B45;
+  --color-forest-deep: #12452F;
+  --color-emerald-soft: #E5F2E9;
+  --color-ivory: #FAF9F2;
+  --color-gold-soft: #C5A45D;
+  --color-navy-accent: #1C2E45;
+  --color-ink-main: #26352D;
+  --color-ink-secondary: #718078;
+  --color-line-subtle: #E3EAE3;
+
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+  --font-serif: "Amiri", Georgia, serif;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    color: #26352D;
+    background-color: #FAF9F2;
+  }
+
+  button,
+  a,
+  input,
+  select,
+  textarea {
+    transition-property: color, background-color, border-color, opacity, transform, box-shadow;
+    transition-duration: 180ms;
+    transition-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  *:focus-visible {
+    outline: 2px solid #176B45;
+    outline-offset: 2px;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.islamic-lattice-subtle {
+  background-image: url("data:image/svg+xml,%3Csvg width='48' height='48' viewBox='0 0 48 48' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' stroke='%23176B45' stroke-opacity='0.06' stroke-width='0.8'%3E%3Cpath d='M24 0L31 17L48 24L31 31L24 48L17 31L0 24L17 17Z'/%3E%3Ccircle cx='24' cy='24' r='5'/%3E%3C/g%3E%3C/svg%3E");
+}
+
+.islamic-lattice-dark {
+  background-image: url("data:image/svg+xml,%3Csvg width='48' height='48' viewBox='0 0 48 48' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' stroke='%23C5A45D' stroke-opacity='0.11' stroke-width='0.8'%3E%3Cpath d='M24 0L31 17L48 24L31 31L24 48L17 31L0 24L17 17Z'/%3E%3Ccircle cx='24' cy='24' r='5'/%3E%3C/g%3E%3C/svg%3E");
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+@media print {
+  body {
+    background: #FFFFFF !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+  .no-print {
+    display: none !important;
+  }
+  .print-only {
+    display: block !important;
+  }
+}
