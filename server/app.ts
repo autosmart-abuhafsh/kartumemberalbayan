@@ -429,6 +429,115 @@ function scheduleAppsScriptAutoSync(): void {
   }, 15);
 }
 
+const PERMANENT_ADMIN_GATE_CODE = '2026';
+const GATE_TOKEN_DURATION_MS = 1000 * 60 * 60 * 4; // 4 hours
+
+function pullAppsScriptDataIntoDb(
+  db: SqliteDatabase,
+  remoteResult: Record<string, any>
+): number {
+  const remoteMembers: Array<Record<string, any>> = Array.isArray(remoteResult.members)
+    ? remoteResult.members
+    : [];
+  const remoteAnnouncements: Array<Record<string, any>> = Array.isArray(remoteResult.announcements)
+    ? remoteResult.announcements
+    : [];
+  const now = new Date().toISOString();
+  let importedCount = 0;
+
+  const upsertMember = db.prepare(`
+    INSERT INTO members (
+      id, member_code, full_name, photo_url, category, gender, birth_place, birth_date,
+      address, whatsapp, email, class_name, entry_year, guardian_name, guardian_whatsapp,
+      student_status, position, teaching_field, teacher_status, division, service_period,
+      join_date, admin_notes, status, created_at, updated_at
+    ) VALUES (?, ?, ?, '', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    ON CONFLICT(member_code) DO UPDATE SET
+      full_name = excluded.full_name,
+      category = excluded.category,
+      gender = excluded.gender,
+      whatsapp = excluded.whatsapp,
+      email = excluded.email,
+      class_name = excluded.class_name,
+      position = excluded.position,
+      division = excluded.division,
+      status = excluded.status,
+      updated_at = excluded.updated_at
+  `);
+
+  const upsertAnn = db.prepare(`
+    INSERT INTO announcements (id, title, content, target_category, is_pinned, created_by, created_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?)
+    ON CONFLICT(id) DO UPDATE SET
+      title = excluded.title,
+      content = excluded.content,
+      target_category = excluded.target_category,
+      is_pinned = excluded.is_pinned
+  `);
+
+  const tx = db.transaction(() => {
+    for (const rm of remoteMembers.slice(0, 1000)) {
+      const code = sanitizeText(rm.memberCode, 60);
+      const fullName = sanitizeText(rm.fullName, 140);
+      if (!code || !fullName) continue;
+      const id = sanitizeText(rm.id, 80) || generateId('mem');
+      const category = sanitizeText(rm.category || 'Santri', 60);
+      const gender = rm.gender === 'Perempuan' ? 'Perempuan' : 'Laki-laki';
+      const status = ['Aktif', 'Nonaktif', 'Lulus', 'Mengundurkan diri'].includes(rm.status)
+        ? rm.status
+        : 'Aktif';
+
+      upsertMember.run(
+        id,
+        code,
+        fullName,
+        category,
+        gender,
+        sanitizeText(rm.birthPlace, 80),
+        sanitizeText(rm.birthDate, 20),
+        sanitizeText(rm.address, 300),
+        normalizeWhatsapp(sanitizeText(rm.whatsapp, 30)),
+        sanitizeText(rm.email, 120),
+        sanitizeText(rm.className, 100),
+        sanitizeText(rm.entryYear || String(new Date().getFullYear()), 10),
+        sanitizeText(rm.guardianName, 120),
+        normalizeWhatsapp(sanitizeText(rm.guardianWhatsapp, 30)),
+        category === 'Santri' ? 'Aktif' : '',
+        sanitizeText(rm.position, 100),
+        sanitizeText(rm.teachingField, 120),
+        category === 'Pengajar' ? 'Tetap' : '',
+        sanitizeText(rm.division, 100),
+        sanitizeText(rm.servicePeriod, 60),
+        sanitizeText(rm.joinDate || now.slice(0, 10), 20),
+        sanitizeText(rm.adminNotes, 400),
+        status,
+        now,
+        now
+      );
+      importedCount += 1;
+    }
+
+    for (const ra of remoteAnnouncements.slice(0, 100)) {
+      const id = sanitizeText(ra.id, 80);
+      const title = sanitizeText(ra.title, 140);
+      const content = sanitizeText(ra.content, 1500);
+      if (!id || !title || !content) continue;
+      upsertAnn.run(
+        id,
+        title,
+        content,
+        sanitizeText(ra.targetCategory || 'Semua', 50),
+        ra.isPinned ? 1 : 0,
+        sanitizeText(ra.createdBy || 'Google Sheets', 100),
+        sanitizeText(ra.createdAt || now, 40)
+      );
+    }
+  });
+  tx();
+
+  return importedCount;
+}
+
 export function createApiRouter(): express.Router {
   const router = express.Router();
 
@@ -464,14 +573,160 @@ export function createApiRouter(): express.Router {
     const hasEnvPasscode = Boolean(process.env.ADMIN_PASSCODE && process.env.ADMIN_PASSCODE.trim().length > 0);
     const settings = getSettings(db);
     const mfaSummary = getMfaSecuritySummary(db);
+    const appsCfg = getAppsScriptPublicConfig(db);
     res.json({
       needsSetup: superAdminCount === 0 && !hasEnvPasscode,
       hasEnvPasscode,
       mfaEnabled: mfaSummary.mfaEnabled,
+      adminGateRequired: true,
+      appsScriptConnected: Boolean(appsCfg.webAppUrl),
       institutionName: settings.name,
       institutionLogo: settings.logoUrl,
       institutionTagline: settings.tagline,
     });
+  });
+
+  // Permanent Admin Padlock Gate verification (Code: 2026)
+  router.post('/auth/unlock-gate', (req, res) => {
+    const db = getDb();
+    const gateCode = typeof req.body?.gateCode === 'string' ? req.body.gateCode.trim() : '';
+    if (!gateCode) {
+      res.status(400).json({ error: 'Masukkan Kode Gembok Login Admin terlebih dahulu.' });
+      return;
+    }
+    if (!timingSafeStringEqual(gateCode, PERMANENT_ADMIN_GATE_CODE)) {
+      logActivity(db, 'Anonim', 'guest', 'ADMIN_GATE_FAILED', 'auth', 'gate', 'Percobaan kode gembok Login Admin gagal.');
+      res.status(401).json({ error: 'Kode Gembok salah. Akses halaman Login Admin ditolak.' });
+      return;
+    }
+
+    const gateToken = signAuthToken({
+      type: 'gate',
+      uid: 'admin-gate',
+      username: 'admin-gate',
+      fullName: 'Admin Gate',
+      role: 'super_admin',
+      memberId: null,
+      exp: Date.now() + GATE_TOKEN_DURATION_MS,
+    });
+
+    res.json({
+      ok: true,
+      gateToken,
+      appsScript: getAppsScriptPublicConfig(db),
+    });
+  });
+
+  // Gate-protected pre-login Apps Script /exec connection & sync inside Login Admin
+  router.post('/auth/apps-script/connect', async (req, res) => {
+    const db = getDb();
+    const gateToken = typeof req.body?.gateToken === 'string' ? req.body.gateToken.trim() : '';
+    if (!verifyAuthToken(gateToken, 'gate')) {
+      res.status(403).json({ error: 'Kunci Gembok Login Admin wajib dibuka terlebih dahulu.' });
+      return;
+    }
+
+    const current = getAppsScriptServerConfig(db);
+    const webAppUrlInput = typeof req.body?.webAppUrl === 'string' ? req.body.webAppUrl.trim() : current.webAppUrl;
+    const secretInput = typeof req.body?.secret === 'string' ? req.body.secret.trim() : '';
+    const autoSync = req.body?.autoSync !== undefined ? Boolean(req.body.autoSync) : current.autoSync;
+    const mode = req.body?.mode === 'push' ? 'push' : req.body?.mode === 'pull' ? 'pull' : 'connect';
+
+    const urlCheck = validateAppsScriptUrl(webAppUrlInput);
+    if (!urlCheck.valid || !urlCheck.normalizedUrl) {
+      res.status(400).json({ error: urlCheck.error || 'Masukkan URL Web App Apps Script (/exec) yang valid.' });
+      return;
+    }
+
+    const effectiveSecret = secretInput || current.secret;
+
+    try {
+      saveAppsScriptServerConfig(db, {
+        webAppUrl: urlCheck.normalizedUrl,
+        secret: effectiveSecret,
+        autoSync,
+      });
+
+      const pingResult = await invokeAppsScript(urlCheck.normalizedUrl, effectiveSecret, 'ping');
+      const spreadsheetName = sanitizeText(pingResult.spreadsheetName || 'Google Sheets', 80);
+      const now = new Date().toISOString();
+
+      let syncAction: 'pulled' | 'pushed_initial' | 'pushed' = 'pulled';
+      let importedCount = 0;
+
+      if (mode === 'push') {
+        const payload = buildAppsScriptSyncPayload(db);
+        await invokeAppsScript(urlCheck.normalizedUrl, effectiveSecret, 'sync_all', payload);
+        syncAction = 'pushed';
+        saveAppsScriptServerConfig(db, {
+          lastSyncAt: now,
+          lastSyncStatus: `Terkoneksi · Push ${payload.members.length} anggota ke ${spreadsheetName}`,
+        });
+      } else {
+        const pullResult = await invokeAppsScript(urlCheck.normalizedUrl, effectiveSecret, 'pull_all');
+        const remoteMembers = Array.isArray(pullResult.members) ? pullResult.members : [];
+        const remoteAnnouncements = Array.isArray(pullResult.announcements) ? pullResult.announcements : [];
+
+        if (remoteMembers.length > 0 || remoteAnnouncements.length > 0 || mode === 'pull') {
+          importedCount = pullAppsScriptDataIntoDb(db, pullResult);
+          syncAction = 'pulled';
+          saveAppsScriptServerConfig(db, {
+            lastSyncAt: now,
+            lastSyncStatus: `Terkoneksi (${spreadsheetName}) · ${importedCount} data ditarik`,
+          });
+        } else {
+          const payload = buildAppsScriptSyncPayload(db);
+          await invokeAppsScript(urlCheck.normalizedUrl, effectiveSecret, 'sync_all', payload);
+          syncAction = 'pushed_initial';
+          saveAppsScriptServerConfig(db, {
+            lastSyncAt: now,
+            lastSyncStatus: `Terkoneksi (${spreadsheetName}) · Sinkron awal ${payload.members.length} anggota`,
+          });
+        }
+      }
+
+      logActivity(
+        db,
+        'Portal Login Admin',
+        'super_admin',
+        'APPS_SCRIPT_LOGIN_SYNC',
+        'integration',
+        'apps_script',
+        `Menghubungkan & sinkronisasi Apps Script (${spreadsheetName}, mode: ${syncAction}).`
+      );
+
+      const appsScriptSyncToken = signAuthToken({
+        type: 'apps_script',
+        uid: 'apps-script-sync',
+        username: 'apps-script-sync',
+        fullName: 'Apps Script Sync',
+        role: 'super_admin',
+        memberId: null,
+        exp: Date.now() + 1000 * 60 * 60 * 12,
+        meta: {
+          webAppUrl: urlCheck.normalizedUrl,
+          secret: effectiveSecret,
+          autoSync,
+        },
+      });
+
+      res.json({
+        ok: true,
+        spreadsheetName,
+        syncAction,
+        importedCount,
+        config: getAppsScriptPublicConfig(db),
+        appsScriptSyncToken,
+      });
+    } catch (err: any) {
+      const config = saveAppsScriptServerConfig(db, {
+        lastSyncStatus: `Gagal koneksi: ${sanitizeText(err?.message || 'Timeout', 120)}`,
+      });
+      res.status(400).json({
+        error: err?.message || 'Gagal menghubungkan ke URL /exec Google Apps Script.',
+        config,
+      });
+    }
   });
 
   // One-time atomic first-run Super Admin claim route
@@ -546,6 +801,29 @@ export function createApiRouter(): express.Router {
     const identifier = sanitizeText(req.body?.identifier || req.body?.username, 80);
     const password = typeof req.body?.password === 'string' ? req.body.password : '';
     const portalType = req.body?.portal === 'member' ? 'member' : 'admin';
+
+    if (portalType === 'admin') {
+      const gateToken = typeof req.body?.gateToken === 'string' ? req.body.gateToken.trim() : '';
+      if (!verifyAuthToken(gateToken, 'gate')) {
+        res.status(403).json({ error: 'Kunci Gembok Login Admin wajib dibuka dengan kode akses yang benar.' });
+        return;
+      }
+
+      const appsSyncToken =
+        typeof req.body?.appsScriptSyncToken === 'string' ? req.body.appsScriptSyncToken.trim() : '';
+      if (appsSyncToken && !getAppsScriptServerConfig(db).webAppUrl) {
+        const verifiedSync = verifyAuthToken(appsSyncToken, 'apps_script');
+        const meta = verifiedSync?.meta;
+        if (meta && typeof meta.webAppUrl === 'string' && meta.webAppUrl) {
+          saveAppsScriptServerConfig(db, {
+            webAppUrl: meta.webAppUrl,
+            secret: typeof meta.secret === 'string' ? meta.secret : '',
+            autoSync: Boolean(meta.autoSync),
+            lastSyncStatus: 'Terkoneksi via sesi Login Admin',
+          });
+        }
+      }
+    }
 
     if (!identifier || !password) {
       res.status(400).json({ error: 'ID/Username dan kata sandi wajib diisi.' });
@@ -2017,102 +2295,8 @@ export function createApiRouter(): express.Router {
       }
 
       const result = await invokeAppsScript(check.normalizedUrl, cfg.secret, 'pull_all');
-      const remoteMembers: Array<Record<string, any>> = Array.isArray(result.members) ? result.members : [];
-      const remoteAnnouncements: Array<Record<string, any>> = Array.isArray(result.announcements)
-        ? result.announcements
-        : [];
       const now = new Date().toISOString();
-      let importedCount = 0;
-
-      const upsertMember = db.prepare(`
-        INSERT INTO members (
-          id, member_code, full_name, photo_url, category, gender, birth_place, birth_date,
-          address, whatsapp, email, class_name, entry_year, guardian_name, guardian_whatsapp,
-          student_status, position, teaching_field, teacher_status, division, service_period,
-          join_date, admin_notes, status, created_at, updated_at
-        ) VALUES (?, ?, ?, '', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-        ON CONFLICT(member_code) DO UPDATE SET
-          full_name = excluded.full_name,
-          category = excluded.category,
-          gender = excluded.gender,
-          whatsapp = excluded.whatsapp,
-          email = excluded.email,
-          class_name = excluded.class_name,
-          position = excluded.position,
-          division = excluded.division,
-          status = excluded.status,
-          updated_at = excluded.updated_at
-      `);
-
-      const upsertAnn = db.prepare(`
-        INSERT INTO announcements (id, title, content, target_category, is_pinned, created_by, created_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?)
-        ON CONFLICT(id) DO UPDATE SET
-          title = excluded.title,
-          content = excluded.content,
-          target_category = excluded.target_category,
-          is_pinned = excluded.is_pinned
-      `);
-
-      const tx = db.transaction(() => {
-        for (const rm of remoteMembers.slice(0, 1000)) {
-          const code = sanitizeText(rm.memberCode, 60);
-          const fullName = sanitizeText(rm.fullName, 140);
-          if (!code || !fullName) continue;
-          const id = sanitizeText(rm.id, 80) || generateId('mem');
-          const category = sanitizeText(rm.category || 'Santri', 60);
-          const gender = rm.gender === 'Perempuan' ? 'Perempuan' : 'Laki-laki';
-          const status = ['Aktif', 'Nonaktif', 'Lulus', 'Mengundurkan diri'].includes(rm.status)
-            ? rm.status
-            : 'Aktif';
-
-          upsertMember.run(
-            id,
-            code,
-            fullName,
-            category,
-            gender,
-            sanitizeText(rm.birthPlace, 80),
-            sanitizeText(rm.birthDate, 20),
-            sanitizeText(rm.address, 300),
-            normalizeWhatsapp(sanitizeText(rm.whatsapp, 30)),
-            sanitizeText(rm.email, 120),
-            sanitizeText(rm.className, 100),
-            sanitizeText(rm.entryYear || String(new Date().getFullYear()), 10),
-            sanitizeText(rm.guardianName, 120),
-            normalizeWhatsapp(sanitizeText(rm.guardianWhatsapp, 30)),
-            category === 'Santri' ? 'Aktif' : '',
-            sanitizeText(rm.position, 100),
-            sanitizeText(rm.teachingField, 120),
-            category === 'Pengajar' ? 'Tetap' : '',
-            sanitizeText(rm.division, 100),
-            sanitizeText(rm.servicePeriod, 60),
-            sanitizeText(rm.joinDate || now.slice(0, 10), 20),
-            sanitizeText(rm.adminNotes, 400),
-            status,
-            now,
-            now
-          );
-          importedCount += 1;
-        }
-
-        for (const ra of remoteAnnouncements.slice(0, 100)) {
-          const id = sanitizeText(ra.id, 80);
-          const title = sanitizeText(ra.title, 140);
-          const content = sanitizeText(ra.content, 1500);
-          if (!id || !title || !content) continue;
-          upsertAnn.run(
-            id,
-            title,
-            content,
-            sanitizeText(ra.targetCategory || 'Semua', 50),
-            ra.isPinned ? 1 : 0,
-            sanitizeText(ra.createdBy || 'Google Sheets', 100),
-            sanitizeText(ra.createdAt || now, 40)
-          );
-        }
-      });
-      tx();
+      const importedCount = pullAppsScriptDataIntoDb(db, result);
 
       const config = saveAppsScriptServerConfig(db, {
         lastSyncAt: now,

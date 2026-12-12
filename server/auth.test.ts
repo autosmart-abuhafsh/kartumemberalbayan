@@ -1,8 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
+import { createApiApp } from './app';
 import { signAuthToken, verifyAuthToken } from './security';
 import { openSqliteDatabase } from './sqliteAdapter';
 import { ensureDbReady, getDbEngine } from './db';
@@ -93,4 +95,80 @@ test('ensureDbReady initializes database and seeds required tables cleanly', asy
     db.prepare("SELECT COUNT(*) as cnt FROM users WHERE role = 'super_admin'").get() as { cnt: number }
   ).cnt;
   assert.ok(superAdminCount >= 1);
+});
+
+test('Admin Padlock Gate (2026) protects admin login and pre-login Apps Script endpoint', async () => {
+  const app = createApiApp();
+  const server = http.createServer(app);
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', () => resolve()));
+
+  try {
+    const port = (server.address() as { port: number }).port;
+    const base = `http://127.0.0.1:${port}`;
+
+    // 1. Wrong gate code rejected
+    const badGate = await fetch(`${base}/api/auth/unlock-gate`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ gateCode: '9999' }),
+    });
+    assert.equal(badGate.status, 401);
+
+    // 2. Admin login blocked without gateToken
+    const blockedLogin = await fetch(`${base}/api/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ identifier: 'superadmin', password: 'albayan2026', portal: 'admin' }),
+    });
+    assert.equal(blockedLogin.status, 403);
+
+    // 3. Pre-login Apps Script connect blocked without gateToken
+    const blockedScript = await fetch(`${base}/api/auth/apps-script/connect`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ webAppUrl: 'https://script.google.com/macros/s/test/exec' }),
+    });
+    assert.equal(blockedScript.status, 403);
+
+    // 4. Correct gate code '2026' unlocks gate
+    const okGate = await fetch(`${base}/api/auth/unlock-gate`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ gateCode: '2026' }),
+    });
+    assert.equal(okGate.status, 200);
+    const gateData = (await okGate.json()) as { ok: boolean; gateToken: string };
+    assert.equal(gateData.ok, true);
+    assert.ok(gateData.gateToken);
+
+    // 5. SSRF URL rejected on gate-protected Apps Script endpoint
+    const ssrfRes = await fetch(`${base}/api/auth/apps-script/connect`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        gateToken: gateData.gateToken,
+        webAppUrl: 'http://127.0.0.1:8080/exec',
+        autoSync: true,
+      }),
+    });
+    assert.equal(ssrfRes.status, 400);
+
+    // 6. Admin login succeeds with valid gateToken
+    const loginRes = await fetch(`${base}/api/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        identifier: 'superadmin',
+        password: 'albayan2026',
+        portal: 'admin',
+        gateToken: gateData.gateToken,
+      }),
+    });
+    assert.equal(loginRes.status, 200);
+    const loginData = (await loginRes.json()) as { mfaRequired?: boolean; mfaToken?: string };
+    assert.equal(loginData.mfaRequired, true);
+    assert.ok(loginData.mfaToken);
+  } finally {
+    server.close();
+  }
 });

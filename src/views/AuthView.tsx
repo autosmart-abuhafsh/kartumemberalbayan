@@ -2,18 +2,26 @@ import React, { useEffect, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
+  CheckCircle2,
+  ChevronDown,
+  ChevronUp,
+  CloudDownload,
+  Database,
   Eye,
   EyeOff,
   HelpCircle,
   KeyRound,
   Lock,
   QrCode,
+  RefreshCw,
   ShieldAlert,
   ShieldCheck,
+  Unlock,
   UserCheck,
 } from 'lucide-react';
 import { api, type AuthUser, setAuthToken } from '../api';
 import { ThemeToggleButton } from '../components/ThemeContext';
+import type { AppsScriptConfig } from '../types';
 import { OFFICIAL_LOGO_URL } from '../utils/domain';
 
 interface AuthViewProps {
@@ -37,6 +45,23 @@ export const AuthView: React.FC<AuthViewProps> = ({ onAuthenticated, onOpenVerif
   const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
+
+  // Step 0 Permanent Padlock Gate for Admin Login
+  const [gateToken, setGateToken] = useState('');
+  const [gateCode, setGateCode] = useState('');
+  const [showGateCode, setShowGateCode] = useState(false);
+  const [unlockingGate, setUnlockingGate] = useState(false);
+  const [gateError, setGateError] = useState('');
+
+  // Inline Apps Script /exec sync inside Login Admin
+  const [appsScriptOpen, setAppsScriptOpen] = useState(false);
+  const [appsCfg, setAppsCfg] = useState<AppsScriptConfig | null>(null);
+  const [scriptUrl, setScriptUrl] = useState('');
+  const [scriptSecret, setScriptSecret] = useState('');
+  const [autoSync, setAutoSync] = useState(true);
+  const [connectingScript, setConnectingScript] = useState(false);
+  const [scriptFeedback, setScriptFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  const [appsScriptSyncToken, setAppsScriptSyncToken] = useState('');
 
   // Step 2 Admin MFA Security fields
   const [mfaChallenge, setMfaChallenge] = useState<{ mfaToken: string; user: AuthUser } | null>(null);
@@ -64,6 +89,58 @@ export const AuthView: React.FC<AuthViewProps> = ({ onAuthenticated, onOpenVerif
       })
       .finally(() => setLoadingStatus(false));
   }, []);
+
+  const handleUnlockGate = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setGateError('');
+    setUnlockingGate(true);
+    try {
+      const res = await api.unlockAdminGate(gateCode.trim());
+      setGateToken(res.gateToken);
+      setGateCode('');
+      setAppsCfg(res.appsScript);
+      if (res.appsScript?.webAppUrl) {
+        setScriptUrl(res.appsScript.webAppUrl);
+        setAutoSync(res.appsScript.autoSync);
+      }
+    } catch (err: any) {
+      setGateError(err?.message || 'Kode Gembok tidak valid.');
+    } finally {
+      setUnlockingGate(false);
+    }
+  };
+
+  const handleConnectAppsScript = async (mode: 'connect' | 'pull' | 'push' = 'connect') => {
+    if (!gateToken) return;
+    setScriptFeedback(null);
+    setConnectingScript(true);
+    try {
+      const res = await api.connectAppsScriptFromLogin({
+        gateToken,
+        webAppUrl: scriptUrl.trim(),
+        secret: scriptSecret.trim() || undefined,
+        autoSync,
+        mode,
+      });
+      setAppsCfg(res.config);
+      setAppsScriptSyncToken(res.appsScriptSyncToken);
+      setScriptSecret('');
+      const actionMsg =
+        res.syncAction === 'pushed_initial'
+          ? `Terkoneksi ke "${res.spreadsheetName}" & sinkron awal data berhasil.`
+          : res.syncAction === 'pushed'
+          ? `Data berhasil dikirim ke "${res.spreadsheetName}".`
+          : `Terkoneksi ke "${res.spreadsheetName}" · ${res.importedCount} data anggota disinkronkan.`;
+      setScriptFeedback({ type: 'success', text: actionMsg });
+    } catch (err: any) {
+      setScriptFeedback({
+        type: 'error',
+        text: err?.message || 'Gagal menghubungkan ke URL /exec Google Apps Script.',
+      });
+    } finally {
+      setConnectingScript(false);
+    }
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -97,6 +174,8 @@ export const AuthView: React.FC<AuthViewProps> = ({ onAuthenticated, onOpenVerif
           identifier: identifier.trim(),
           password,
           portal,
+          gateToken: portal === 'admin' ? gateToken : undefined,
+          appsScriptSyncToken: portal === 'admin' && appsScriptSyncToken ? appsScriptSyncToken : undefined,
         });
         if (res.mfaRequired && res.mfaToken) {
           setMfaChallenge({ mfaToken: res.mfaToken, user: res.user });
@@ -411,6 +490,88 @@ export const AuthView: React.FC<AuthViewProps> = ({ onAuthenticated, onOpenVerif
                 </button>
               </form>
             </div>
+          ) : portal === 'admin' && !gateToken ? (
+            /* STEP 0: PERMANENT ADMIN PADLOCK GATE (2026) */
+            <div className="bg-white dark:bg-[#111F18] border border-[#E3EAE3] dark:border-[#243B2F] rounded-2xl p-6 sm:p-8 shadow-sm">
+              {loadingStatus ? (
+                <div className="py-12 text-center text-sm text-[#718078] dark:text-[#9BB0A5]">
+                  Memuat status sistem...
+                </div>
+              ) : (
+                <>
+                  <div className="flex items-start gap-3.5 mb-5">
+                    <div className="w-12 h-12 rounded-2xl bg-[#E5F2E9] dark:bg-[#183326] border border-[#C5A45D]/50 flex items-center justify-center shrink-0">
+                      <Lock className="w-6 h-6 text-[#12452F] dark:text-[#C5A45D]" />
+                    </div>
+                    <div>
+                      <h2 className="text-xl font-bold text-[#26352D] dark:text-[#ECF3EE]">
+                        Login Admin Terkunci
+                      </h2>
+                      <p className="text-sm text-[#718078] dark:text-[#9BB0A5] mt-1 leading-relaxed">
+                        Masukkan Kode Gembok permanen untuk membuka akses form Login Pengelola dan sinkronisasi database Apps Script.
+                      </p>
+                    </div>
+                  </div>
+
+                  {gateError && (
+                    <div
+                      role="alert"
+                      className="mb-5 rounded-xl bg-red-50 dark:bg-red-950/60 border border-red-200 dark:border-red-800 px-4 py-3 text-sm text-red-800 dark:text-red-200"
+                    >
+                      {gateError}
+                    </div>
+                  )}
+
+                  <form onSubmit={handleUnlockGate} className="space-y-4">
+                    <div>
+                      <label
+                        htmlFor="admin-gate-code"
+                        className="block text-sm font-medium text-[#26352D] dark:text-[#ECF3EE] mb-1.5"
+                      >
+                        Kode Gembok Portal Admin
+                      </label>
+                      <div className="relative">
+                        <Lock className="w-4 h-4 text-[#176B45] dark:text-[#C5A45D] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                        <input
+                          id="admin-gate-code"
+                          type={showGateCode ? 'text' : 'password'}
+                          inputMode="numeric"
+                          required
+                          autoFocus
+                          autoComplete="off"
+                          value={gateCode}
+                          onChange={(e) => setGateCode(e.target.value)}
+                          placeholder="Masukkan kode gembok permanen"
+                          className="w-full pl-10 pr-11 py-2.5 text-sm bg-white dark:bg-[#0D1813] text-[#26352D] dark:text-[#ECF3EE] border border-[#E3EAE3] dark:border-[#243B2F] rounded-lg focus:border-[#176B45] focus:outline-none tracking-widest"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setShowGateCode((v) => !v)}
+                          aria-label={showGateCode ? 'Sembunyikan kode gembok' : 'Tampilkan kode gembok'}
+                          className="absolute right-3 top-1/2 -translate-y-1/2 text-[#718078] dark:text-[#9BB0A5] hover:text-[#26352D] dark:hover:text-white p-1"
+                        >
+                          {showGateCode ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                        </button>
+                      </div>
+                    </div>
+
+                    <button
+                      type="submit"
+                      disabled={unlockingGate}
+                      className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-lg bg-[#12452F] text-white text-sm font-semibold hover:bg-[#176B45] disabled:opacity-50"
+                    >
+                      <Unlock className="w-4 h-4" />
+                      {unlockingGate ? 'Memeriksa Kode Gembok...' : 'Buka Gembok Admin'}
+                    </button>
+                  </form>
+
+                  <div className="mt-6 pt-4 border-t border-[#E3EAE3] dark:border-[#243B2F] flex items-center justify-between text-xs text-[#718078] dark:text-[#9BB0A5]">
+                    <span>Portal Anggota tetap terbuka tanpa gembok</span>
+                    <span>{institutionName}</span>
+                  </div>
+                </>
+              )}
+            </div>
           ) : (
             /* STEP 1: STANDARD CREDENTIALS PANEL */
             <div className="bg-white dark:bg-[#111F18] border border-[#E3EAE3] dark:border-[#243B2F] rounded-2xl p-6 sm:p-8 shadow-sm">
@@ -420,21 +581,38 @@ export const AuthView: React.FC<AuthViewProps> = ({ onAuthenticated, onOpenVerif
                 </div>
               ) : (
                 <>
-                  <div className="mb-6">
-                    <h2 className="text-xl font-bold text-[#26352D] dark:text-[#ECF3EE]">
-                      {portal === 'member'
-                        ? 'Masuk Portal Anggota'
-                        : needsSetup
-                        ? 'Aktivasi Super Admin Pertama'
-                        : 'Masuk Dashboard Pengelola'}
-                    </h2>
-                    <p className="text-sm text-[#718078] dark:text-[#9BB0A5] mt-1 leading-relaxed">
-                      {portal === 'member'
-                        ? 'Gunakan Nomor ID Anggota atau username yang diterbitkan sekretariat untuk mengakses kartu digital Anda.'
-                        : needsSetup
-                        ? 'Buat akun Super Admin perdana untuk mengelola TPQ Tahfidz Al Bayan. Kata sandi disimpan terenkripsi di server.'
-                        : 'Masuk menggunakan akun Super Admin, Admin, atau Operator lembaga.'}
-                    </p>
+                  <div className="mb-6 flex items-start justify-between gap-3">
+                    <div>
+                      <h2 className="text-xl font-bold text-[#26352D] dark:text-[#ECF3EE]">
+                        {portal === 'member'
+                          ? 'Masuk Portal Anggota'
+                          : needsSetup
+                          ? 'Aktivasi Super Admin Pertama'
+                          : 'Masuk Dashboard Pengelola'}
+                      </h2>
+                      <p className="text-sm text-[#718078] dark:text-[#9BB0A5] mt-1 leading-relaxed">
+                        {portal === 'member'
+                          ? 'Gunakan Nomor ID Anggota atau username yang diterbitkan sekretariat untuk mengakses kartu digital Anda.'
+                          : needsSetup
+                          ? 'Buat akun Super Admin perdana untuk mengelola TPQ Tahfidz Al Bayan. Kata sandi disimpan terenkripsi di server.'
+                          : 'Masuk menggunakan akun Super Admin, Admin, atau Operator lembaga.'}
+                      </p>
+                    </div>
+                    {portal === 'admin' && gateToken && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setGateToken('');
+                          setError('');
+                        }}
+                        title="Kunci kembali gembok Login Admin"
+                        aria-label="Kunci kembali Login Admin"
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-[#FAF9F2] dark:bg-[#0D1813] border border-[#E3EAE3] dark:border-[#243B2F] text-[#718078] dark:text-[#9BB0A5] hover:text-[#12452F] dark:hover:text-white shrink-0"
+                      >
+                        <Lock className="w-3.5 h-3.5" />
+                        Kunci
+                      </button>
+                    )}
                   </div>
 
                   {error && (
@@ -552,7 +730,140 @@ export const AuthView: React.FC<AuthViewProps> = ({ onAuthenticated, onOpenVerif
                     </button>
                   </form>
 
-                  <div className="mt-6 pt-5 border-t border-[#E3EAE3] dark:border-[#243B2F] flex items-center justify-between text-xs text-[#718078] dark:text-[#9BB0A5]">
+                  {/* Inline Apps Script /exec Database Sync inside Login Admin */}
+                  {portal === 'admin' && gateToken && (
+                    <div className="mt-5 pt-4 border-t border-[#E3EAE3] dark:border-[#243B2F]">
+                      <button
+                        type="button"
+                        aria-expanded={appsScriptOpen}
+                        onClick={() => setAppsScriptOpen((v) => !v)}
+                        className="w-full flex items-center justify-between gap-2 py-2 px-3 rounded-xl bg-[#FAF9F2] dark:bg-[#0D1813] border border-[#E3EAE3] dark:border-[#243B2F] text-left hover:border-[#176B45]/50"
+                      >
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <Database className="w-4 h-4 text-[#176B45] dark:text-[#C5A45D] shrink-0" />
+                          <div className="min-w-0">
+                            <span className="block text-xs font-bold text-[#26352D] dark:text-[#ECF3EE] truncate">
+                              Sinkronisasi Server Apps Script (/exec)
+                            </span>
+                            <span className="block text-[11px] text-[#718078] dark:text-[#9BB0A5] truncate">
+                              {appsCfg?.webAppUrl
+                                ? appsCfg.lastSyncStatus || 'URL Web App tersimpan'
+                                : 'Hubungkan database Google Sheet langsung'}
+                            </span>
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-2 shrink-0">
+                          <span
+                            className={`text-[10px] font-semibold px-2 py-0.5 rounded-md ${
+                              appsCfg?.webAppUrl
+                                ? 'bg-[#E5F2E9] dark:bg-[#183528] text-[#176B45] dark:text-[#7ADBA8]'
+                                : 'bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300'
+                            }`}
+                          >
+                            {appsCfg?.webAppUrl ? 'Terhubung' : 'Belum'}
+                          </span>
+                          {appsScriptOpen ? (
+                            <ChevronUp className="w-4 h-4 text-[#718078]" />
+                          ) : (
+                            <ChevronDown className="w-4 h-4 text-[#718078]" />
+                          )}
+                        </div>
+                      </button>
+
+                      {appsScriptOpen && (
+                        <div className="mt-3 p-3.5 rounded-xl bg-[#FAF9F2] dark:bg-[#0D1813] border border-[#E3EAE3] dark:border-[#243B2F] space-y-3">
+                          <div>
+                            <label
+                              htmlFor="login-apps-script-url"
+                              className="block text-xs font-semibold text-[#26352D] dark:text-[#ECF3EE] mb-1"
+                            >
+                              URL Web App Apps Script (/exec)
+                            </label>
+                            <input
+                              id="login-apps-script-url"
+                              type="url"
+                              value={scriptUrl}
+                              onChange={(e) => setScriptUrl(e.target.value)}
+                              placeholder="https://script.google.com/macros/s/.../exec"
+                              className="w-full px-3 py-2 text-xs bg-white dark:bg-[#111F18] text-[#26352D] dark:text-[#ECF3EE] border border-[#E3EAE3] dark:border-[#243B2F] rounded-lg focus:border-[#176B45] focus:outline-none"
+                            />
+                          </div>
+
+                          <div>
+                            <label
+                              htmlFor="login-apps-script-secret"
+                              className="block text-xs font-semibold text-[#26352D] dark:text-[#ECF3EE] mb-1"
+                            >
+                              Secret Token Apps Script (Opsional)
+                            </label>
+                            <input
+                              id="login-apps-script-secret"
+                              type="password"
+                              value={scriptSecret}
+                              onChange={(e) => setScriptSecret(e.target.value)}
+                              placeholder={
+                                appsCfg?.hasSecret
+                                  ? `Tersimpan (${appsCfg.secretPreview}) · kosongkan untuk mempertahankan`
+                                  : 'Kosongkan jika Code.gs tanpa secret'
+                              }
+                              className="w-full px-3 py-2 text-xs bg-white dark:bg-[#111F18] text-[#26352D] dark:text-[#ECF3EE] border border-[#E3EAE3] dark:border-[#243B2F] rounded-lg focus:border-[#176B45] focus:outline-none"
+                            />
+                          </div>
+
+                          <label className="flex items-center gap-2 text-xs text-[#26352D] dark:text-[#CBE0D4] cursor-pointer">
+                            <input
+                              type="checkbox"
+                              checked={autoSync}
+                              onChange={(e) => setAutoSync(e.target.checked)}
+                              className="rounded border-[#E3EAE3] text-[#176B45] focus:ring-[#176B45]"
+                            />
+                            Aktifkan sinkronisasi otomatis ke Google Sheet
+                          </label>
+
+                          {scriptFeedback && (
+                            <div
+                              role="status"
+                              className={`flex items-start gap-2 rounded-lg px-3 py-2 text-xs border ${
+                                scriptFeedback.type === 'success'
+                                  ? 'bg-[#E5F2E9] dark:bg-[#163124] border-[#176B45]/30 text-[#12452F] dark:text-[#A4E4C1]'
+                                  : 'bg-red-50 dark:bg-red-950/50 border-red-200 dark:border-red-800 text-red-700 dark:text-red-200'
+                              }`}
+                            >
+                              {scriptFeedback.type === 'success' && (
+                                <CheckCircle2 className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                              )}
+                              <span>{scriptFeedback.text}</span>
+                            </div>
+                          )}
+
+                          <div className="flex flex-wrap gap-2">
+                            <button
+                              type="button"
+                              disabled={connectingScript || !scriptUrl.trim()}
+                              onClick={() => handleConnectAppsScript('connect')}
+                              className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-[#176B45] hover:bg-[#12452F] text-white text-xs font-semibold disabled:opacity-50"
+                            >
+                              <RefreshCw className={`w-3.5 h-3.5 ${connectingScript ? 'animate-spin' : ''}`} />
+                              {connectingScript ? 'Menghubungkan...' : 'Hubungkan & Sinkronkan'}
+                            </button>
+                            {appsCfg?.webAppUrl && (
+                              <button
+                                type="button"
+                                disabled={connectingScript}
+                                onClick={() => handleConnectAppsScript('pull')}
+                                className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-white dark:bg-[#111F18] border border-[#E3EAE3] dark:border-[#243B2F] text-[#26352D] dark:text-[#ECF3EE] text-xs font-semibold hover:bg-[#E5F2E9]/60 disabled:opacity-50"
+                              >
+                                <CloudDownload className="w-3.5 h-3.5" />
+                                Tarik Data
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  <div className="mt-5 pt-4 border-t border-[#E3EAE3] dark:border-[#243B2F] flex items-center justify-between text-xs text-[#718078] dark:text-[#9BB0A5]">
                     <button
                       type="button"
                       onClick={() => setHelpOpen(true)}

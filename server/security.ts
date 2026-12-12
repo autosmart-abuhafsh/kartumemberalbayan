@@ -33,7 +33,7 @@ export function hashSessionToken(token: string): string {
 }
 
 export interface SignedTokenPayload {
-  type: 'session' | 'mfa';
+  type: 'session' | 'mfa' | 'gate' | 'apps_script';
   uid: string;
   username: string;
   fullName: string;
@@ -41,6 +41,7 @@ export interface SignedTokenPayload {
   memberId: string | null;
   exp: number;
   jti: string;
+  meta?: Record<string, unknown>;
 }
 
 export function getTokenSigningSecret(): string {
@@ -67,7 +68,7 @@ export function signAuthToken(
 
 export function verifyAuthToken(
   token: string,
-  expectedType: 'session' | 'mfa',
+  expectedType: SignedTokenPayload['type'],
   secret = getTokenSigningSecret()
 ): SignedTokenPayload | null {
   if (!token || !token.startsWith('alb1.')) return null;

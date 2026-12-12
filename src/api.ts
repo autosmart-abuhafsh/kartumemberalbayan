@@ -77,10 +77,37 @@ export const api = {
       needsSetup: boolean;
       hasEnvPasscode: boolean;
       mfaEnabled: boolean;
+      adminGateRequired?: boolean;
+      appsScriptConnected?: boolean;
       institutionName: string;
       institutionLogo: string;
       institutionTagline: string;
     }>('/api/auth/status'),
+
+  unlockAdminGate: (gateCode: string) =>
+    request<{ ok: boolean; gateToken: string; appsScript: AppsScriptConfig }>('/api/auth/unlock-gate', {
+      method: 'POST',
+      body: JSON.stringify({ gateCode }),
+    }),
+
+  connectAppsScriptFromLogin: (payload: {
+    gateToken: string;
+    webAppUrl: string;
+    secret?: string;
+    autoSync: boolean;
+    mode?: 'connect' | 'pull' | 'push';
+  }) =>
+    request<{
+      ok: boolean;
+      spreadsheetName: string;
+      syncAction: 'pulled' | 'pushed_initial' | 'pushed';
+      importedCount: number;
+      config: AppsScriptConfig;
+      appsScriptSyncToken: string;
+    }>('/api/auth/apps-script/connect', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
 
   setupAdmin: (payload: { username: string; fullName: string; password: string }) =>
     request<AuthChallengeResponse>('/api/auth/setup', {
@@ -88,7 +115,13 @@ export const api = {
       body: JSON.stringify(payload),
     }),
 
-  login: (payload: { identifier: string; password: string; portal: 'admin' | 'member' }) =>
+  login: (payload: {
+    identifier: string;
+    password: string;
+    portal: 'admin' | 'member';
+    gateToken?: string;
+    appsScriptSyncToken?: string;
+  }) =>
     request<AuthChallengeResponse>('/api/auth/login', {
       method: 'POST',
       body: JSON.stringify(payload),
