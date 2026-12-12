@@ -59,7 +59,9 @@ export const AuthView: React.FC<AuthViewProps> = ({ onAuthenticated, onOpenVerif
         if (res.institutionTagline) setInstitutionTagline(res.institutionTagline);
         if (res.needsSetup) setIdentifier('superadmin');
       })
-      .catch(() => {})
+      .catch((err: any) => {
+        setError(err?.message || 'Tidak dapat terhubung ke server API.');
+      })
       .finally(() => setLoadingStatus(false));
   }, []);
 

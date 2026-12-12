@@ -1,5 +1,4 @@
 import express, { type NextFunction, type Request, type Response } from 'express';
-import type Database from 'better-sqlite3';
 import type {
   CardStatus,
   CardTemplate,
@@ -22,11 +21,14 @@ import {
 import {
   buildCardSnapshot,
   cleanupExpiredMfaChallenges,
+  ensureDbReady,
   getAppsScriptPublicConfig,
   getAppsScriptServerConfig,
   getDb,
+  getDbEngine,
   getMfaSecuritySummary,
   getSettings,
+  isVercelRuntime,
   listTemplatesFromDb,
   logActivity,
   mapMemberRow,
@@ -39,15 +41,17 @@ import {
 } from './db';
 import {
   generateId,
-  generateSessionToken,
   generateVerificationToken,
   hashPassword,
   hashSessionToken,
   sanitizeText,
+  signAuthToken,
   timingSafeStringEqual,
   validateImagePayload,
+  verifyAuthToken,
   verifyPassword,
 } from './security';
+import type { SqliteDatabase } from './sqliteAdapter';
 
 interface AuthenticatedUser {
   id: string;
@@ -60,33 +64,52 @@ interface AuthenticatedUser {
 interface AuthedRequest extends Request {
   user?: AuthenticatedUser;
   sessionTokenHash?: string;
+  sessionExpiresAt?: string;
 }
 
 const SESSION_DURATION_MS = 1000 * 60 * 60 * 12; // 12 hours
 const MFA_CHALLENGE_DURATION_MS = 1000 * 60 * 10; // 10 minutes
 
-function createSessionForUser(userId: string): string {
+function createSessionForUser(user: AuthenticatedUser): string {
   const db = getDb();
-  const token = generateSessionToken();
-  const tokenHash = hashSessionToken(token);
   const now = new Date();
-  const expiresAt = new Date(now.getTime() + SESSION_DURATION_MS).toISOString();
+  const expiresMs = now.getTime() + SESSION_DURATION_MS;
+  const expiresAt = new Date(expiresMs).toISOString();
+  const token = signAuthToken({
+    type: 'session',
+    uid: user.id,
+    username: user.username,
+    fullName: user.fullName,
+    role: user.role,
+    memberId: user.memberId,
+    exp: expiresMs,
+  });
+  const tokenHash = hashSessionToken(token);
   db.prepare(
     'INSERT INTO sessions (token_hash, user_id, expires_at, created_at) VALUES (?, ?, ?, ?)'
-  ).run(tokenHash, userId, expiresAt, now.toISOString());
+  ).run(tokenHash, user.id, expiresAt, now.toISOString());
   return token;
 }
 
-function createMfaChallengeForUser(userId: string): string {
+function createMfaChallengeForUser(user: AuthenticatedUser): string {
   const db = getDb();
   cleanupExpiredMfaChallenges(db);
-  const token = generateSessionToken();
-  const tokenHash = hashSessionToken(token);
   const now = new Date();
-  const expiresAt = new Date(now.getTime() + MFA_CHALLENGE_DURATION_MS).toISOString();
+  const expiresMs = now.getTime() + MFA_CHALLENGE_DURATION_MS;
+  const expiresAt = new Date(expiresMs).toISOString();
+  const token = signAuthToken({
+    type: 'mfa',
+    uid: user.id,
+    username: user.username,
+    fullName: user.fullName,
+    role: user.role,
+    memberId: user.memberId,
+    exp: expiresMs,
+  });
+  const tokenHash = hashSessionToken(token);
   db.prepare(
     'INSERT INTO mfa_challenges (token_hash, user_id, expires_at, created_at) VALUES (?, ?, ?, ?)'
-  ).run(tokenHash, userId, expiresAt, now.toISOString());
+  ).run(tokenHash, user.id, expiresAt, now.toISOString());
   return token;
 }
 
@@ -104,6 +127,14 @@ function authMiddleware(req: AuthedRequest, res: Response, next: NextFunction): 
 
   const db = getDb();
   const tokenHash = hashSessionToken(rawToken);
+  const revoked = db
+    .prepare('SELECT token_hash FROM revoked_tokens WHERE token_hash = ?')
+    .get(tokenHash) as { token_hash: string } | undefined;
+  if (revoked) {
+    res.status(401).json({ error: 'Sesi telah keluar. Silakan masuk kembali.' });
+    return;
+  }
+
   const row = db
     .prepare(
       `SELECT s.token_hash, s.expires_at, u.id, u.username, u.full_name, u.role, u.member_id, u.is_active
@@ -124,25 +155,72 @@ function authMiddleware(req: AuthedRequest, res: Response, next: NextFunction): 
       }
     | undefined;
 
-  if (!row || !row.is_active) {
-    res.status(401).json({ error: 'Sesi tidak valid atau akun dinonaktifkan.' });
+  if (row) {
+    if (!row.is_active) {
+      res.status(401).json({ error: 'Sesi tidak valid atau akun dinonaktifkan.' });
+      return;
+    }
+    if (new Date(row.expires_at).getTime() < Date.now()) {
+      db.prepare('DELETE FROM sessions WHERE token_hash = ?').run(tokenHash);
+      res.status(401).json({ error: 'Sesi telah berakhir. Silakan masuk kembali.' });
+      return;
+    }
+    req.user = {
+      id: row.id,
+      username: row.username,
+      fullName: row.full_name,
+      role: row.role,
+      memberId: row.member_id,
+    };
+    req.sessionTokenHash = tokenHash;
+    req.sessionExpiresAt = row.expires_at;
+    next();
     return;
   }
 
-  if (new Date(row.expires_at).getTime() < Date.now()) {
-    db.prepare('DELETE FROM sessions WHERE token_hash = ?').run(tokenHash);
-    res.status(401).json({ error: 'Sesi telah berakhir. Silakan masuk kembali.' });
+  // Stateless HMAC fallback for multi-instance serverless environments
+  const verifiedPayload = verifyAuthToken(rawToken, 'session');
+  if (!verifiedPayload) {
+    res.status(401).json({ error: 'Sesi tidak valid atau telah berakhir. Silakan masuk kembali.' });
     return;
   }
 
-  req.user = {
-    id: row.id,
-    username: row.username,
-    fullName: row.full_name,
-    role: row.role,
-    memberId: row.member_id,
-  };
+  const dbUser = db
+    .prepare('SELECT id, username, full_name, role, member_id, is_active FROM users WHERE id = ?')
+    .get(verifiedPayload.uid) as
+    | {
+        id: string;
+        username: string;
+        full_name: string;
+        role: UserRole;
+        member_id: string | null;
+        is_active: number;
+      }
+    | undefined;
+
+  if (dbUser) {
+    if (!dbUser.is_active) {
+      res.status(401).json({ error: 'Sesi tidak valid atau akun dinonaktifkan.' });
+      return;
+    }
+    req.user = {
+      id: dbUser.id,
+      username: dbUser.username,
+      fullName: dbUser.full_name,
+      role: dbUser.role,
+      memberId: dbUser.member_id,
+    };
+  } else {
+    req.user = {
+      id: verifiedPayload.uid,
+      username: verifiedPayload.username,
+      fullName: verifiedPayload.fullName,
+      role: verifiedPayload.role,
+      memberId: verifiedPayload.memberId,
+    };
+  }
   req.sessionTokenHash = tokenHash;
+  req.sessionExpiresAt = new Date(verifiedPayload.exp).toISOString();
   next();
 }
 
@@ -205,7 +283,7 @@ function getAllCardsWithMembers(): MemberCard[] {
   }));
 }
 
-function buildAppsScriptSyncPayload(db: Database.Database) {
+function buildAppsScriptSyncPayload(db: SqliteDatabase) {
   const settings = getSettings(db);
   const members = getAllMembersWithLatestCard();
   const cards = getAllCardsWithMembers();
@@ -356,6 +434,15 @@ export function createApiRouter(): express.Router {
 
   // ---- PUBLIC ROUTES ----
 
+  router.get('/health', (_req, res) => {
+    res.json({
+      ok: true,
+      engine: getDbEngine(),
+      vercel: isVercelRuntime(),
+      timestamp: new Date().toISOString(),
+    });
+  });
+
   router.get('/public/settings', (_req, res) => {
     const db = getDb();
     const s = getSettings(db);
@@ -436,20 +523,21 @@ export function createApiRouter(): express.Router {
     logActivity(db, fullName, 'super_admin', 'SETUP_ADMIN', 'user', userId, `Aktivasi akun Super Admin (${username}).`);
 
     const mfaSummary = getMfaSecuritySummary(db);
+    const createdUser: AuthenticatedUser = { id: userId, username, fullName, role: 'super_admin', memberId: null };
     if (mfaSummary.mfaEnabled) {
-      const mfaToken = createMfaChallengeForUser(userId);
+      const mfaToken = createMfaChallengeForUser(createdUser);
       res.status(201).json({
         mfaRequired: true,
         mfaToken,
-        user: { id: userId, username, fullName, role: 'super_admin', memberId: null },
+        user: createdUser,
       });
       return;
     }
 
-    const token = createSessionForUser(userId);
+    const token = createSessionForUser(createdUser);
     res.status(201).json({
       token,
-      user: { id: userId, username, fullName, role: 'super_admin', memberId: null },
+      user: createdUser,
     });
   });
 
@@ -487,7 +575,7 @@ export function createApiRouter(): express.Router {
           envAdmin = { id, username: 'superadmin', full_name: 'Super Admin Al Bayan', role: 'super_admin', member_id: null };
         }
 
-        const userDto = {
+        const userDto: AuthenticatedUser = {
           id: envAdmin.id,
           username: envAdmin.username,
           fullName: envAdmin.full_name,
@@ -496,13 +584,13 @@ export function createApiRouter(): express.Router {
         };
 
         if (mfaSummary.mfaEnabled) {
-          const mfaToken = createMfaChallengeForUser(envAdmin.id);
+          const mfaToken = createMfaChallengeForUser(userDto);
           res.json({ mfaRequired: true, mfaToken, user: userDto });
           return;
         }
 
         db.prepare('UPDATE users SET last_login_at = ? WHERE id = ?').run(now, envAdmin.id);
-        const token = createSessionForUser(envAdmin.id);
+        const token = createSessionForUser(userDto);
         logActivity(db, envAdmin.full_name, 'super_admin', 'LOGIN', 'auth', envAdmin.id, 'Login Super Admin berhasil.');
         res.json({ token, user: userDto });
         return;
@@ -553,7 +641,7 @@ export function createApiRouter(): express.Router {
       return;
     }
 
-    const userDto = {
+    const userDto: AuthenticatedUser = {
       id: userRow.id,
       username: userRow.username,
       fullName: userRow.full_name,
@@ -562,14 +650,14 @@ export function createApiRouter(): express.Router {
     };
 
     if (portalType === 'admin' && mfaSummary.mfaEnabled) {
-      const mfaToken = createMfaChallengeForUser(userRow.id);
+      const mfaToken = createMfaChallengeForUser(userDto);
       res.json({ mfaRequired: true, mfaToken, user: userDto });
       return;
     }
 
     const now = new Date().toISOString();
     db.prepare('UPDATE users SET last_login_at = ? WHERE id = ?').run(now, userRow.id);
-    const token = createSessionForUser(userRow.id);
+    const token = createSessionForUser(userDto);
     logActivity(
       db,
       userRow.full_name,
@@ -606,6 +694,14 @@ export function createApiRouter(): express.Router {
     }
 
     const tokenHash = hashSessionToken(mfaToken);
+    const revokedMfa = db
+      .prepare('SELECT token_hash FROM revoked_tokens WHERE token_hash = ?')
+      .get(tokenHash) as { token_hash: string } | undefined;
+    if (revokedMfa) {
+      res.status(401).json({ error: 'Sesi tantangan MFA sudah digunakan. Silakan login ulang.' });
+      return;
+    }
+
     const challenge = db
       .prepare(
         `SELECT mc.token_hash, mc.expires_at, u.id, u.username, u.full_name, u.role, u.member_id, u.is_active
@@ -626,15 +722,64 @@ export function createApiRouter(): express.Router {
         }
       | undefined;
 
-    if (!challenge || !challenge.is_active || new Date(challenge.expires_at).getTime() < Date.now()) {
-      if (challenge) {
+    let resolvedUser: AuthenticatedUser | null = null;
+    let challengeExpiresAt = '';
+
+    if (challenge) {
+      if (!challenge.is_active || new Date(challenge.expires_at).getTime() < Date.now()) {
         db.prepare('DELETE FROM mfa_challenges WHERE token_hash = ?').run(tokenHash);
+        res.status(401).json({ error: 'Sesi tantangan MFA tidak valid atau kedaluwarsa. Silakan ulangi login.' });
+        return;
       }
-      res.status(401).json({ error: 'Sesi tantangan MFA tidak valid atau kedaluwarsa. Silakan ulangi login.' });
-      return;
+      resolvedUser = {
+        id: challenge.id,
+        username: challenge.username,
+        fullName: challenge.full_name,
+        role: challenge.role,
+        memberId: challenge.member_id,
+      };
+      challengeExpiresAt = challenge.expires_at;
+    } else {
+      const signedMfa = verifyAuthToken(mfaToken, 'mfa');
+      if (!signedMfa) {
+        res.status(401).json({ error: 'Sesi tantangan MFA tidak valid atau kedaluwarsa. Silakan ulangi login.' });
+        return;
+      }
+      const dbUser = db
+        .prepare('SELECT id, username, full_name, role, member_id, is_active FROM users WHERE id = ?')
+        .get(signedMfa.uid) as
+        | {
+            id: string;
+            username: string;
+            full_name: string;
+            role: UserRole;
+            member_id: string | null;
+            is_active: number;
+          }
+        | undefined;
+      if (dbUser && !dbUser.is_active) {
+        res.status(401).json({ error: 'Akun pengelola tidak aktif.' });
+        return;
+      }
+      resolvedUser = dbUser
+        ? {
+            id: dbUser.id,
+            username: dbUser.username,
+            fullName: dbUser.full_name,
+            role: dbUser.role,
+            memberId: dbUser.member_id,
+          }
+        : {
+            id: signedMfa.uid,
+            username: signedMfa.username,
+            fullName: signedMfa.fullName,
+            role: signedMfa.role,
+            memberId: signedMfa.memberId,
+          };
+      challengeExpiresAt = new Date(signedMfa.exp).toISOString();
     }
 
-    if (challenge.role === 'member') {
+    if (resolvedUser.role === 'member') {
       res.status(403).json({ error: 'Portal Admin hanya tersedia untuk akun pengelola.' });
       return;
     }
@@ -642,11 +787,11 @@ export function createApiRouter(): express.Router {
     if (!verifyAdminMfaCredentials(db, mfaPassword, mfaPin)) {
       logActivity(
         db,
-        challenge.full_name,
-        challenge.role,
+        resolvedUser.fullName,
+        resolvedUser.role,
         'MFA_FAILED',
         'auth',
-        challenge.id,
+        resolvedUser.id,
         'Percobaan verifikasi MFA Portal Admin gagal (Password/PIN tidak sesuai).'
       );
       res.status(401).json({ error: 'Password MFA Portal Admin atau Kode PIN 6 digit tidak sesuai.' });
@@ -654,29 +799,27 @@ export function createApiRouter(): express.Router {
     }
 
     db.prepare('DELETE FROM mfa_challenges WHERE token_hash = ?').run(tokenHash);
+    db.prepare(
+      'INSERT OR IGNORE INTO revoked_tokens (token_hash, expires_at) VALUES (?, ?)'
+    ).run(tokenHash, challengeExpiresAt || new Date(Date.now() + MFA_CHALLENGE_DURATION_MS).toISOString());
+
     const now = new Date().toISOString();
-    db.prepare('UPDATE users SET last_login_at = ? WHERE id = ?').run(now, challenge.id);
-    const token = createSessionForUser(challenge.id);
+    db.prepare('UPDATE users SET last_login_at = ? WHERE id = ?').run(now, resolvedUser.id);
+    const token = createSessionForUser(resolvedUser);
 
     logActivity(
       db,
-      challenge.full_name,
-      challenge.role,
+      resolvedUser.fullName,
+      resolvedUser.role,
       'LOGIN_MFA',
       'auth',
-      challenge.id,
+      resolvedUser.id,
       'Verifikasi MFA & Login Portal Admin berhasil.'
     );
 
     res.json({
       token,
-      user: {
-        id: challenge.id,
-        username: challenge.username,
-        fullName: challenge.full_name,
-        role: challenge.role,
-        memberId: challenge.member_id,
-      },
+      user: resolvedUser,
     });
   });
 
@@ -757,6 +900,12 @@ export function createApiRouter(): express.Router {
     const db = getDb();
     if (req.sessionTokenHash) {
       db.prepare('DELETE FROM sessions WHERE token_hash = ?').run(req.sessionTokenHash);
+      db.prepare(
+        'INSERT OR IGNORE INTO revoked_tokens (token_hash, expires_at) VALUES (?, ?)'
+      ).run(
+        req.sessionTokenHash,
+        req.sessionExpiresAt || new Date(Date.now() + SESSION_DURATION_MS).toISOString()
+      );
     }
     res.json({ ok: true });
   });
@@ -2383,9 +2532,24 @@ export function createApiRouter(): express.Router {
 }
 
 export function createApiApp(): express.Express {
-  getDb();
   const app = express();
   app.use(express.json({ limit: '5mb' }));
+  app.use('/api', async (_req: Request, _res: Response, next: NextFunction) => {
+    try {
+      await ensureDbReady();
+      next();
+    } catch (err) {
+      next(err);
+    }
+  });
   app.use('/api', createApiRouter());
+  app.use((err: any, _req: Request, res: Response, _next: NextFunction) => {
+    console.error('[AL BAYAN API Error]', err);
+    if (!res.headersSent) {
+      res.status(500).json({
+        error: err?.message || 'Terjadi kesalahan internal pada server API.',
+      });
+    }
+  });
   return app;
 }

@@ -4,8 +4,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createServer as createViteServer } from 'vite';
 import { createApiApp } from './server/app';
+import { ensureDbReady } from './server/db';
 
 async function startServer() {
+  await ensureDbReady();
   const app = createApiApp();
 
   const isProd = process.env.NODE_ENV === 'production';

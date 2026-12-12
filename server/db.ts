@@ -1,4 +1,3 @@
-import Database from 'better-sqlite3';
 import fs from 'node:fs';
 import path from 'node:path';
 import type {
@@ -20,12 +19,22 @@ import {
   timingSafeStringEqual,
   verifyPassword,
 } from './security';
+import { openSqliteDatabase, type SqliteDatabase } from './sqliteAdapter';
 
 const LEGACY_LOGO_URL = '/src/assets/images/albayan_logo_1796005074570.jpg';
+export const DEFAULT_SUPERADMIN_USERNAME = 'superadmin';
+export const DEFAULT_SUPERADMIN_PASSWORD_FALLBACK = 'albayan2026';
+
+export function isVercelRuntime(): boolean {
+  return (
+    process.env.VERCEL === '1' ||
+    process.env.VERCEL === 'true' ||
+    Boolean(process.env.VERCEL_ENV)
+  );
+}
 
 function resolveDataDir(): string {
-  const isVercel = process.env.VERCEL === '1' || process.env.VERCEL === 'true';
-  if (isVercel) {
+  if (isVercelRuntime()) {
     return path.join('/tmp', 'albayan-data');
   }
   const preferred = path.resolve(process.cwd(), 'data');
@@ -40,22 +49,49 @@ function resolveDataDir(): string {
   }
 }
 
-let dbInstance: Database.Database | null = null;
+let dbInstance: SqliteDatabase | null = null;
+let dbEngine: 'better-sqlite3' | 'sql.js' | null = null;
+let dbInitPromise: Promise<SqliteDatabase> | null = null;
 
-export function getDb(): Database.Database {
+export async function ensureDbReady(): Promise<SqliteDatabase> {
   if (dbInstance) return dbInstance;
-  const dataDir = resolveDataDir();
-  if (!fs.existsSync(dataDir)) {
-    fs.mkdirSync(dataDir, { recursive: true });
+  if (dbInitPromise) return dbInitPromise;
+
+  dbInitPromise = (async () => {
+    const dataDir = resolveDataDir();
+    if (!fs.existsSync(dataDir)) {
+      fs.mkdirSync(dataDir, { recursive: true });
+    }
+    const dbPath = path.join(dataDir, 'albayan.db');
+    const opened = await openSqliteDatabase(dbPath, {
+      preferNative: !isVercelRuntime(),
+    });
+    opened.db.pragma('journal_mode = WAL');
+    opened.db.pragma('foreign_keys = ON');
+    dbInstance = opened.db;
+    dbEngine = opened.engine;
+    runSafeMigration(opened.db);
+    seedInitialData(opened.db);
+    return opened.db;
+  })();
+
+  try {
+    return await dbInitPromise;
+  } catch (err) {
+    dbInitPromise = null;
+    throw err;
   }
-  const dbPath = path.join(dataDir, 'albayan.db');
-  const db = new Database(dbPath);
-  db.pragma('journal_mode = WAL');
-  db.pragma('foreign_keys = ON');
-  dbInstance = db;
-  runSafeMigration(db);
-  seedInitialData(db);
-  return db;
+}
+
+export function getDb(): SqliteDatabase {
+  if (!dbInstance) {
+    throw new Error('Database belum diinisialisasi. Pastikan ensureDbReady() telah dijalankan.');
+  }
+  return dbInstance;
+}
+
+export function getDbEngine(): 'better-sqlite3' | 'sql.js' | null {
+  return dbEngine;
 }
 
 export interface MigrationReport {
@@ -65,7 +101,7 @@ export interface MigrationReport {
 }
 
 function ensureColumns(
-  db: Database.Database,
+  db: SqliteDatabase,
   table: string,
   requiredColumns: Array<{ name: string; definition: string }>,
   addedColumns: string[]
@@ -86,7 +122,7 @@ function ensureColumns(
  * - Verifies all columns exist and appends missing columns via ALTER TABLE.
  * - NEVER drops tables or clears existing records.
  */
-export function runSafeMigration(db: Database.Database): MigrationReport {
+export function runSafeMigration(db: SqliteDatabase): MigrationReport {
   const addedColumns: string[] = [];
 
   db.exec(`
@@ -249,6 +285,11 @@ export function runSafeMigration(db: Database.Database): MigrationReport {
       detail TEXT DEFAULT '',
       created_at TEXT NOT NULL
     );
+
+    CREATE TABLE IF NOT EXISTS revoked_tokens (
+      token_hash TEXT PRIMARY KEY,
+      expires_at TEXT NOT NULL
+    );
   `);
 
   // Safe column migration checks (non-destructive)
@@ -262,6 +303,7 @@ export function runSafeMigration(db: Database.Database): MigrationReport {
       'users',
       'sessions',
       'mfa_challenges',
+      'revoked_tokens',
       'card_templates',
       'card_elements',
       'member_cards',
@@ -297,7 +339,7 @@ export const DEFAULT_SETTINGS: InstitutionSettings = {
     'Apabila menemukan kartu ini, mohon mengembalikannya ke Sekretariat TPQ Tahfidz Al Bayan atau hubungi nomor WhatsApp tertera.',
 };
 
-export function getSettings(db: Database.Database): InstitutionSettings {
+export function getSettings(db: SqliteDatabase): InstitutionSettings {
   const row = db.prepare('SELECT value FROM settings WHERE key = ?').get('institution') as
     | { value: string }
     | undefined;
@@ -314,7 +356,7 @@ export function getSettings(db: Database.Database): InstitutionSettings {
   }
 }
 
-export function saveSettings(db: Database.Database, settings: InstitutionSettings): void {
+export function saveSettings(db: SqliteDatabase, settings: InstitutionSettings): void {
   const now = new Date().toISOString();
   db.prepare(
     `INSERT INTO settings (key, value, updated_at) VALUES (?, ?, ?)
@@ -334,7 +376,7 @@ interface MfaServerRecord {
 
 const DEFAULT_UNIFIED_MFA_CODE = '292802';
 
-function getOrSeedMfaRecord(db: Database.Database): MfaServerRecord {
+function getOrSeedMfaRecord(db: SqliteDatabase): MfaServerRecord {
   const row = db.prepare('SELECT value, updated_at FROM settings WHERE key = ?').get('mfa_security') as
     | { value: string; updated_at: string }
     | undefined;
@@ -369,7 +411,7 @@ function getOrSeedMfaRecord(db: Database.Database): MfaServerRecord {
   return record;
 }
 
-export function getMfaSecuritySummary(db: Database.Database): MfaSecuritySummary {
+export function getMfaSecuritySummary(db: SqliteDatabase): MfaSecuritySummary {
   const rec = getOrSeedMfaRecord(db);
   return {
     mfaEnabled: rec.mfaEnabled,
@@ -379,7 +421,7 @@ export function getMfaSecuritySummary(db: Database.Database): MfaSecuritySummary
 }
 
 export function verifyAdminMfaCredentials(
-  db: Database.Database,
+  db: SqliteDatabase,
   mfaPassword: string,
   mfaPin: string
 ): boolean {
@@ -398,7 +440,7 @@ export function verifyAdminMfaCredentials(
 }
 
 export function saveMfaSecurityConfig(
-  db: Database.Database,
+  db: SqliteDatabase,
   opts: { mfaEnabled: boolean; newMfaPassword?: string; newMfaPin?: string }
 ): MfaSecuritySummary {
   const current = getOrSeedMfaRecord(db);
@@ -429,7 +471,7 @@ export function saveMfaSecurityConfig(
   };
 }
 
-export function cleanupExpiredMfaChallenges(db: Database.Database): void {
+export function cleanupExpiredMfaChallenges(db: SqliteDatabase): void {
   db.prepare('DELETE FROM mfa_challenges WHERE expires_at < ?').run(new Date().toISOString());
 }
 
@@ -443,7 +485,7 @@ export interface AppsScriptServerRecord {
   lastSyncStatus: string;
 }
 
-export function getAppsScriptServerConfig(db: Database.Database): AppsScriptServerRecord {
+export function getAppsScriptServerConfig(db: SqliteDatabase): AppsScriptServerRecord {
   const row = db.prepare('SELECT value FROM settings WHERE key = ?').get('apps_script') as
     | { value: string }
     | undefined;
@@ -470,7 +512,7 @@ function maskSecret(secret: string): string {
   return `${secret.slice(0, 2)}••••••${secret.slice(-2)}`;
 }
 
-export function getAppsScriptPublicConfig(db: Database.Database): AppsScriptConfig {
+export function getAppsScriptPublicConfig(db: SqliteDatabase): AppsScriptConfig {
   const rec = getAppsScriptServerConfig(db);
   return {
     webAppUrl: rec.webAppUrl,
@@ -483,7 +525,7 @@ export function getAppsScriptPublicConfig(db: Database.Database): AppsScriptConf
 }
 
 export function saveAppsScriptServerConfig(
-  db: Database.Database,
+  db: SqliteDatabase,
   patch: Partial<AppsScriptServerRecord>
 ): AppsScriptConfig {
   const current = getAppsScriptServerConfig(db);
@@ -504,7 +546,7 @@ export function saveAppsScriptServerConfig(
 
 // ---- TEMPLATES ----
 
-export function saveTemplateToDb(db: Database.Database, tpl: CardTemplate): void {
+export function saveTemplateToDb(db: SqliteDatabase, tpl: CardTemplate): void {
   const insertTpl = db.prepare(`
     INSERT INTO card_templates (
       id, name, description, category_target, orientation, width_mm, height_mm,
@@ -555,7 +597,7 @@ export function saveTemplateToDb(db: Database.Database, tpl: CardTemplate): void
   tx();
 }
 
-export function listTemplatesFromDb(db: Database.Database): CardTemplate[] {
+export function listTemplatesFromDb(db: SqliteDatabase): CardTemplate[] {
   const rows = db
     .prepare('SELECT * FROM card_templates ORDER BY is_default DESC, created_at ASC')
     .all() as Array<{
@@ -655,7 +697,7 @@ export function buildCardSnapshot(member: Member, settings: InstitutionSettings)
 }
 
 export function logActivity(
-  db: Database.Database,
+  db: SqliteDatabase,
   actorName: string,
   actorRole: string,
   action: string,
@@ -669,7 +711,7 @@ export function logActivity(
   ).run(generateId('log'), actorName, actorRole, action, entityType, entityId, detail, new Date().toISOString());
 }
 
-function upgradeLegacyLogosAndStarterTemplates(db: Database.Database): void {
+function upgradeLegacyLogosAndStarterTemplates(db: SqliteDatabase): void {
   // 1. Upgrade institution settings if still referencing the legacy generated logo
   const instRow = db.prepare('SELECT value FROM settings WHERE key = ?').get('institution') as
     | { value: string }
@@ -720,7 +762,20 @@ function upgradeLegacyLogosAndStarterTemplates(db: Database.Database): void {
   }
 }
 
-function seedInitialData(db: Database.Database): void {
+function seedInitialData(db: SqliteDatabase): void {
+  // 0. Seed default Super Admin if none exists yet (ensures instant access on Vercel / fresh installs)
+  const superAdminCount = (
+    db.prepare("SELECT COUNT(*) as cnt FROM users WHERE role = 'super_admin'").get() as { cnt: number }
+  ).cnt;
+  if (superAdminCount === 0) {
+    const initialAdminPass = process.env.ADMIN_PASSCODE?.trim() || DEFAULT_SUPERADMIN_PASSWORD_FALLBACK;
+    const now = new Date().toISOString();
+    db.prepare(
+      `INSERT INTO users (id, username, password_hash, full_name, role, member_id, is_active, last_login_at, created_at)
+       VALUES (?, ?, ?, 'Super Admin Al Bayan', 'super_admin', NULL, 1, NULL, ?)`
+    ).run('usr-superadmin-default', DEFAULT_SUPERADMIN_USERNAME, hashPassword(initialAdminPass), now);
+  }
+
   // 1. Settings
   const instRow = db.prepare('SELECT key FROM settings WHERE key = ?').get('institution');
   if (!instRow) {

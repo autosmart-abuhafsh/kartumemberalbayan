@@ -32,6 +32,71 @@ export function hashSessionToken(token: string): string {
   return crypto.createHash('sha256').update(token).digest('hex');
 }
 
+export interface SignedTokenPayload {
+  type: 'session' | 'mfa';
+  uid: string;
+  username: string;
+  fullName: string;
+  role: 'super_admin' | 'admin' | 'operator' | 'member';
+  memberId: string | null;
+  exp: number;
+  jti: string;
+}
+
+export function getTokenSigningSecret(): string {
+  return (
+    process.env.SESSION_SECRET?.trim() ||
+    process.env.ADMIN_PASSCODE?.trim() ||
+    process.env.ADMIN_MFA_PASSWORD?.trim() ||
+    'albayan-tpq-identity-hmac-signing-key-2026'
+  );
+}
+
+export function signAuthToken(
+  payload: Omit<SignedTokenPayload, 'jti'>,
+  secret = getTokenSigningSecret()
+): string {
+  const fullPayload: SignedTokenPayload = {
+    ...payload,
+    jti: crypto.randomBytes(12).toString('hex'),
+  };
+  const encoded = Buffer.from(JSON.stringify(fullPayload), 'utf8').toString('base64url');
+  const sig = crypto.createHmac('sha256', secret).update(encoded).digest('base64url');
+  return `alb1.${encoded}.${sig}`;
+}
+
+export function verifyAuthToken(
+  token: string,
+  expectedType: 'session' | 'mfa',
+  secret = getTokenSigningSecret()
+): SignedTokenPayload | null {
+  if (!token || !token.startsWith('alb1.')) return null;
+  const parts = token.split('.');
+  if (parts.length !== 3) return null;
+  const [, encoded, sig] = parts;
+  if (!encoded || !sig) return null;
+
+  const expectedSig = crypto.createHmac('sha256', secret).update(encoded).digest('base64url');
+  if (!timingSafeStringEqual(sig, expectedSig)) return null;
+
+  try {
+    const parsed = JSON.parse(Buffer.from(encoded, 'base64url').toString('utf8')) as SignedTokenPayload;
+    if (
+      !parsed ||
+      parsed.type !== expectedType ||
+      !parsed.uid ||
+      !parsed.username ||
+      typeof parsed.exp !== 'number' ||
+      parsed.exp < Date.now()
+    ) {
+      return null;
+    }
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
 export function generateVerificationToken(): string {
   return crypto.randomBytes(16).toString('hex');
 }

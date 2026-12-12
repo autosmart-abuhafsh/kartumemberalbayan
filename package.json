@@ -16,6 +16,7 @@
     "@tailwindcss/vite": "^4.3.3",
     "@types/better-sqlite3": "^9.6.0",
     "@types/qrcode": "^1.5.6",
+    "@types/sql.js": "^1.16.1",
     "@vitejs/plugin-react": "^6.1.1",
     "better-sqlite3": "^13.2.0",
     "dotenv": "^17.2.3",
@@ -27,6 +28,7 @@
     "react": "^19.0.1",
     "react-dom": "^19.0.1",
     "read-excel-file": "^9.3.20",
+    "sql.js": "^1.17.0",
     "vite": "^8.3.0",
     "write-excel-file": "^4.1.1"
   },
