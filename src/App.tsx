@@ -1,5 +1,8 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { api, type AuthUser, setAuthToken } from './api';
+import { AnimatedBackground } from './components/AnimatedBackground';
+import { SplashScreen } from './components/SplashScreen';
+import { ThemeProvider } from './components/ThemeContext';
 import { ToastContainer, type ToastMessage } from './components/Toast';
 import type {
   ActivityLog,
@@ -10,6 +13,7 @@ import type {
   Member,
   MemberCard,
 } from './types';
+import { OFFICIAL_LOGO_URL } from './utils/domain';
 import { AdminLayout, type AdminSection } from './views/AdminLayout';
 import { AnnouncementsView, ReportsView } from './views/AnnouncementsReportsView';
 import { AuthView } from './views/AuthView';
@@ -25,7 +29,7 @@ import { VerifyPublicView } from './views/VerifyPublicView';
 const FALLBACK_SETTINGS: InstitutionSettings = {
   name: 'TPQ Tahfidz Al Bayan',
   tagline: 'Mencetak Generasi Qurani Berakhlak Mulia',
-  logoUrl: '/src/assets/images/albayan_logo_1796005074570.jpg',
+  logoUrl: OFFICIAL_LOGO_URL,
   address: 'Jl. Masjid Al-Bayan No. 14, Jakarta Selatan',
   whatsapp: '0812-8840-2026',
   email: 'sekretariat@tpqalbayan.sch.id',
@@ -47,7 +51,14 @@ function readVerifyTokenFromPath(): string | null {
   return match ? match[1] : null;
 }
 
-export default function App() {
+function shouldSkipSplashOnBoot(): boolean {
+  if (typeof window === 'undefined') return true;
+  const params = new URLSearchParams(window.location.search);
+  return params.get('autostart') === '1';
+}
+
+function AppShell() {
+  const [showSplash, setShowSplash] = useState<boolean>(() => !shouldSkipSplashOnBoot());
   const [user, setUser] = useState<AuthUser | null>(null);
   const [verifyToken, setVerifyToken] = useState<string | null>(() => readVerifyTokenFromPath());
   const [activeSection, setActiveSection] = useState<AdminSection>('overview');
@@ -74,6 +85,24 @@ export default function App() {
 
   const dismissToast = useCallback((id: string) => {
     setToasts((prev) => prev.filter((t) => t.id !== id));
+  }, []);
+
+  // Fetch public brand settings early so Splash & Auth always display the latest logo
+  useEffect(() => {
+    api
+      .getPublicSettings()
+      .then((pub) => {
+        setSettings((prev) => ({
+          ...prev,
+          name: pub.name || prev.name,
+          tagline: pub.tagline || prev.tagline,
+          logoUrl: pub.logoUrl || OFFICIAL_LOGO_URL,
+          address: pub.address || prev.address,
+          whatsapp: pub.whatsapp || prev.whatsapp,
+          website: pub.website || prev.website,
+        }));
+      })
+      .catch(() => {});
   }, []);
 
   // Listen to browser back/forward for /verify/:token
@@ -159,168 +188,200 @@ export default function App() {
     setActiveSection('cards');
   };
 
+  const splashNode = showSplash ? (
+    <SplashScreen
+      logoUrl={settings.logoUrl || OFFICIAL_LOGO_URL}
+      institutionName={settings.name}
+      onFinish={() => setShowSplash(false)}
+    />
+  ) : null;
+
   // Public QR Verification View takes precedence when URL is /verify/:token
   if (verifyToken) {
     return (
-      <>
-        <VerifyPublicView token={verifyToken} onBackToApp={closeVerifyRoute} />
+      <div className="relative min-h-screen">
+        <AnimatedBackground />
+        <div className="relative z-10">
+          <VerifyPublicView token={verifyToken} onBackToApp={closeVerifyRoute} />
+        </div>
+        {splashNode}
         <ToastContainer toasts={toasts} onDismiss={dismissToast} />
-      </>
+      </div>
     );
   }
 
-  // Unauthenticated View (Admin Setup / Admin Login / Member Portal Login)
+  // Unauthenticated View (Admin Setup / Admin Login / MFA / Member Portal Login)
   if (!user) {
     return (
-      <>
-        <AuthView
-          onAuthenticated={(u) => {
-            setUser(u);
-            notify('success', `Selamat datang, ${u.fullName}.`);
-          }}
-          onOpenVerifyLookup={openVerifyRoute}
-        />
+      <div className="relative min-h-screen">
+        <AnimatedBackground />
+        <div className="relative z-10">
+          <AuthView
+            onAuthenticated={(u) => {
+              setUser(u);
+              notify('success', `Selamat datang, ${u.fullName}.`);
+            }}
+            onOpenVerifyLookup={openVerifyRoute}
+          />
+        </div>
+        {splashNode}
         <ToastContainer toasts={toasts} onDismiss={dismissToast} />
-      </>
+      </div>
     );
   }
 
   // Dedicated Member Portal
   if (user.role === 'member') {
     return (
-      <>
-        <MemberPortalView
-          user={user}
-          onLogout={handleLogout}
-          onOpenVerify={openVerifyRoute}
-          onNotify={notify}
-        />
+      <div className="relative min-h-screen">
+        <AnimatedBackground />
+        <div className="relative z-10">
+          <MemberPortalView
+            user={user}
+            onLogout={handleLogout}
+            onOpenVerify={openVerifyRoute}
+            onNotify={notify}
+          />
+        </div>
+        {splashNode}
         <ToastContainer toasts={toasts} onDismiss={dismissToast} />
-      </>
+      </div>
     );
   }
 
   // Admin Dashboard Workspace (Super Admin / Admin / Operator)
   return (
-    <>
-      <AdminLayout
-        user={user}
-        settings={settings}
-        activeSection={activeSection}
-        onSelectSection={(sec) => {
-          setSectionAction(undefined);
-          setPreselectedCardMember(null);
-          setActiveSection(sec);
-        }}
-        onLogout={handleLogout}
-      >
-        {activeSection === 'overview' && (
-          <OverviewView
-            adminName={user.fullName}
-            role={user.role}
-            metrics={metrics}
-            recentMembers={recentMembers}
-            recentActivity={recentActivity}
-            pendingChangeRequests={pendingChangeRequests}
-            loading={loadingAdminData}
-            onNavigate={handleNavigate}
-          />
-        )}
+    <div className="relative min-h-screen">
+      <AnimatedBackground />
+      <div className="relative z-10">
+        <AdminLayout
+          user={user}
+          settings={settings}
+          activeSection={activeSection}
+          onSelectSection={(sec) => {
+            setSectionAction(undefined);
+            setPreselectedCardMember(null);
+            setActiveSection(sec);
+          }}
+          onLogout={handleLogout}
+        >
+          {activeSection === 'overview' && (
+            <OverviewView
+              adminName={user.fullName}
+              role={user.role}
+              metrics={metrics}
+              recentMembers={recentMembers}
+              recentActivity={recentActivity}
+              pendingChangeRequests={pendingChangeRequests}
+              loading={loadingAdminData}
+              onNavigate={handleNavigate}
+            />
+          )}
 
-        {(activeSection === 'members' ||
-          activeSection === 'santri' ||
-          activeSection === 'pengajar' ||
-          activeSection === 'pengurus') && (
-          <MembersView
-            key={`${activeSection}-${sectionAction || ''}`}
-            members={members}
-            settings={settings}
-            role={user.role}
-            lockedCategory={
-              activeSection === 'santri'
-                ? 'Santri'
-                : activeSection === 'pengajar'
-                ? 'Pengajar'
-                : activeSection === 'pengurus'
-                ? 'Pengurus'
-                : undefined
-            }
-            initialAction={sectionAction}
-            onRefresh={refreshAdminWorkspace}
-            onOpenGenerateCard={handleOpenGenerateCard}
-            onNotify={notify}
-          />
-        )}
+          {(activeSection === 'members' ||
+            activeSection === 'santri' ||
+            activeSection === 'pengajar' ||
+            activeSection === 'pengurus') && (
+            <MembersView
+              key={`${activeSection}-${sectionAction || ''}`}
+              members={members}
+              settings={settings}
+              role={user.role}
+              lockedCategory={
+                activeSection === 'santri'
+                  ? 'Santri'
+                  : activeSection === 'pengajar'
+                  ? 'Pengajar'
+                  : activeSection === 'pengurus'
+                  ? 'Pengurus'
+                  : undefined
+              }
+              initialAction={sectionAction}
+              onRefresh={refreshAdminWorkspace}
+              onOpenGenerateCard={handleOpenGenerateCard}
+              onNotify={notify}
+            />
+          )}
 
-        {activeSection === 'cards' && (
-          <CardsView
-            key={`cards-${preselectedCardMember?.id || ''}-${sectionAction || ''}`}
-            cards={cards}
-            members={members}
-            templates={templates}
-            settings={settings}
-            role={user.role}
-            preselectedMember={preselectedCardMember}
-            initialAction={sectionAction}
-            onRefresh={refreshAdminWorkspace}
-            onOpenVerify={openVerifyRoute}
-            onNotify={notify}
-          />
-        )}
+          {activeSection === 'cards' && (
+            <CardsView
+              key={`cards-${preselectedCardMember?.id || ''}-${sectionAction || ''}`}
+              cards={cards}
+              members={members}
+              templates={templates}
+              settings={settings}
+              role={user.role}
+              preselectedMember={preselectedCardMember}
+              initialAction={sectionAction}
+              onRefresh={refreshAdminWorkspace}
+              onOpenVerify={openVerifyRoute}
+              onNotify={notify}
+            />
+          )}
 
-        {activeSection === 'designer' && (
-          <CardDesignerView
-            templates={templates}
-            members={members}
-            settings={settings}
-            onRefresh={refreshAdminWorkspace}
-            onNotify={notify}
-          />
-        )}
+          {activeSection === 'designer' && (
+            <CardDesignerView
+              templates={templates}
+              members={members}
+              settings={settings}
+              onRefresh={refreshAdminWorkspace}
+              onNotify={notify}
+            />
+          )}
 
-        {activeSection === 'verification' && (
-          <VerificationAdminView
-            cards={cards}
-            role={user.role}
-            onRefresh={refreshAdminWorkspace}
-            onOpenVerify={openVerifyRoute}
-            onNotify={notify}
-          />
-        )}
+          {activeSection === 'verification' && (
+            <VerificationAdminView
+              cards={cards}
+              role={user.role}
+              onRefresh={refreshAdminWorkspace}
+              onOpenVerify={openVerifyRoute}
+              onNotify={notify}
+            />
+          )}
 
-        {activeSection === 'announcements' && (
-          <AnnouncementsView
-            announcements={announcements}
-            settings={settings}
-            role={user.role}
-            onRefresh={refreshAdminWorkspace}
-            onNotify={notify}
-          />
-        )}
+          {activeSection === 'announcements' && (
+            <AnnouncementsView
+              announcements={announcements}
+              settings={settings}
+              role={user.role}
+              onRefresh={refreshAdminWorkspace}
+              onNotify={notify}
+            />
+          )}
 
-        {activeSection === 'reports' && (
-          <ReportsView metrics={metrics} members={members} cards={cards} settings={settings} />
-        )}
+          {activeSection === 'reports' && (
+            <ReportsView metrics={metrics} members={members} cards={cards} settings={settings} />
+          )}
 
-        {activeSection === 'settings' && (
-          <SettingsView
-            settings={settings}
-            role={user.role}
-            initialTab={sectionAction}
-            onRefresh={refreshAdminWorkspace}
-            onNotify={notify}
-          />
-        )}
+          {activeSection === 'settings' && (
+            <SettingsView
+              settings={settings}
+              role={user.role}
+              initialTab={sectionAction}
+              onRefresh={refreshAdminWorkspace}
+              onNotify={notify}
+            />
+          )}
 
-        {activeSection === 'accounts' && (
-          <AccountsView currentUser={user} members={members} onNotify={notify} />
-        )}
+          {activeSection === 'accounts' && (
+            <AccountsView currentUser={user} members={members} onNotify={notify} />
+          )}
 
-        {(activeSection === 'help' || activeSection === 'profile') && (
-          <HelpProfileView mode={activeSection} user={user} onNotify={notify} />
-        )}
-      </AdminLayout>
+          {(activeSection === 'help' || activeSection === 'profile') && (
+            <HelpProfileView mode={activeSection} user={user} onNotify={notify} />
+          )}
+        </AdminLayout>
+      </div>
+      {splashNode}
       <ToastContainer toasts={toasts} onDismiss={dismissToast} />
-    </>
+    </div>
+  );
+}
+
+export default function App() {
+  return (
+    <ThemeProvider>
+      <AppShell />
+    </ThemeProvider>
   );
 }

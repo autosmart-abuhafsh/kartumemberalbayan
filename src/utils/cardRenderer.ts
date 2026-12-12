@@ -218,8 +218,24 @@ export async function renderCardSideToDataUrl(params: {
     }
   }
 
-  // 2. Islamic geometric pattern overlay
+  // 2. Subtle metallic sheen & Islamic geometric pattern overlay
+  const sheen = ctx.createLinearGradient(0, 0, logicalW, logicalH);
+  sheen.addColorStop(0, 'rgba(255,255,255,0.10)');
+  sheen.addColorStop(0.45, 'rgba(255,255,255,0)');
+  sheen.addColorStop(1, 'rgba(197,164,93,0.09)');
+  ctx.fillStyle = sheen;
+  ctx.fillRect(0, 0, logicalW, logicalH);
+
   drawBackgroundPattern(ctx, logicalW, logicalH, bg.ornamentPattern, bg.ornamentColor, bg.ornamentOpacity);
+
+  // Executive inner security border
+  ctx.save();
+  ctx.strokeStyle = bg.ornamentColor || '#C5A45D';
+  ctx.globalAlpha = 0.28;
+  ctx.lineWidth = 1.4;
+  drawRoundedRectPath(ctx, 14, 14, logicalW - 28, logicalH - 28, 20);
+  ctx.stroke();
+  ctx.restore();
 
   // Preload QR code & images
   const verifyUrl = card?.verificationToken
@@ -246,6 +262,42 @@ export async function renderCardSideToDataUrl(params: {
       ctx.fillStyle = el.backgroundColor || '#C5A45D';
       drawRoundedRectPath(ctx, el.x, el.y, el.width, el.height, el.borderRadius || 0);
       ctx.fill();
+    } else if (el.type === 'chip') {
+      const chipGrad = ctx.createLinearGradient(el.x, el.y, el.x + el.width, el.y + el.height);
+      chipGrad.addColorStop(0, '#F8E7B0');
+      chipGrad.addColorStop(0.5, el.color || '#D8B767');
+      chipGrad.addColorStop(1, '#9C7A33');
+      ctx.fillStyle = chipGrad;
+      drawRoundedRectPath(ctx, el.x, el.y, el.width, el.height, el.borderRadius || 9);
+      ctx.fill();
+      ctx.strokeStyle = '#FFF4D2';
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(110, 83, 27, 0.65)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(el.x, el.y + el.height * 0.37);
+      ctx.lineTo(el.x + el.width * 0.31, el.y + el.height * 0.37);
+      ctx.moveTo(el.x, el.y + el.height * 0.63);
+      ctx.lineTo(el.x + el.width * 0.31, el.y + el.height * 0.63);
+      ctx.moveTo(el.x + el.width * 0.69, el.y + el.height * 0.37);
+      ctx.lineTo(el.x + el.width, el.y + el.height * 0.37);
+      ctx.moveTo(el.x + el.width * 0.69, el.y + el.height * 0.63);
+      ctx.lineTo(el.x + el.width, el.y + el.height * 0.63);
+      ctx.moveTo(el.x + el.width * 0.38, el.y);
+      ctx.lineTo(el.x + el.width * 0.38, el.y + el.height);
+      ctx.moveTo(el.x + el.width * 0.62, el.y);
+      ctx.lineTo(el.x + el.width * 0.62, el.y + el.height);
+      ctx.stroke();
+      drawRoundedRectPath(
+        ctx,
+        el.x + el.width * 0.33,
+        el.y + el.height * 0.3,
+        el.width * 0.34,
+        el.height * 0.4,
+        4
+      );
+      ctx.stroke();
     } else if (el.type === 'ornament') {
       drawRubElHizb(
         ctx,

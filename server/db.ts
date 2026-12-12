@@ -2,28 +2,54 @@ import Database from 'better-sqlite3';
 import fs from 'node:fs';
 import path from 'node:path';
 import type {
+  AppsScriptConfig,
   CardElement,
   CardSnapshotData,
   CardTemplate,
   InstitutionSettings,
   Member,
   MemberCard,
+  MfaSecuritySummary,
 } from '../src/types';
 import { createStarterTemplates } from '../src/utils/defaultTemplates';
-import { getMemberClassOrRole } from '../src/utils/domain';
-import { generateId, generateVerificationToken } from './security';
+import { getMemberClassOrRole, OFFICIAL_LOGO_URL } from '../src/utils/domain';
+import {
+  generateId,
+  generateVerificationToken,
+  hashPassword,
+  timingSafeStringEqual,
+  verifyPassword,
+} from './security';
 
-const DATA_DIR = path.resolve(process.cwd(), 'data');
-const DB_PATH = path.join(DATA_DIR, 'albayan.db');
+const LEGACY_LOGO_URL = '/src/assets/images/albayan_logo_1796005074570.jpg';
+
+function resolveDataDir(): string {
+  const isVercel = process.env.VERCEL === '1' || process.env.VERCEL === 'true';
+  if (isVercel) {
+    return path.join('/tmp', 'albayan-data');
+  }
+  const preferred = path.resolve(process.cwd(), 'data');
+  try {
+    if (!fs.existsSync(preferred)) {
+      fs.mkdirSync(preferred, { recursive: true });
+    }
+    fs.accessSync(preferred, fs.constants.W_OK);
+    return preferred;
+  } catch {
+    return path.join('/tmp', 'albayan-data');
+  }
+}
 
 let dbInstance: Database.Database | null = null;
 
 export function getDb(): Database.Database {
   if (dbInstance) return dbInstance;
-  if (!fs.existsSync(DATA_DIR)) {
-    fs.mkdirSync(DATA_DIR, { recursive: true });
+  const dataDir = resolveDataDir();
+  if (!fs.existsSync(dataDir)) {
+    fs.mkdirSync(dataDir, { recursive: true });
   }
-  const db = new Database(DB_PATH);
+  const dbPath = path.join(dataDir, 'albayan.db');
+  const db = new Database(dbPath);
   db.pragma('journal_mode = WAL');
   db.pragma('foreign_keys = ON');
   dbInstance = db;
@@ -113,6 +139,14 @@ export function runSafeMigration(db: Database.Database): MigrationReport {
     );
 
     CREATE TABLE IF NOT EXISTS sessions (
+      token_hash TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL,
+      expires_at TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+    );
+
+    CREATE TABLE IF NOT EXISTS mfa_challenges (
       token_hash TEXT PRIMARY KEY,
       user_id TEXT NOT NULL,
       expires_at TEXT NOT NULL,
@@ -227,6 +261,7 @@ export function runSafeMigration(db: Database.Database): MigrationReport {
       'members',
       'users',
       'sessions',
+      'mfa_challenges',
       'card_templates',
       'card_elements',
       'member_cards',
@@ -244,7 +279,7 @@ export function runSafeMigration(db: Database.Database): MigrationReport {
 export const DEFAULT_SETTINGS: InstitutionSettings = {
   name: 'TPQ Tahfidz Al Bayan',
   tagline: 'Mencetak Generasi Qurani Berakhlak Mulia',
-  logoUrl: '/src/assets/images/albayan_logo_1796005074570.jpg',
+  logoUrl: OFFICIAL_LOGO_URL,
   address: 'Jl. Masjid Al-Bayan No. 14, Cilandak, Jakarta Selatan 12430',
   whatsapp: '0812-8840-2026',
   email: 'sekretariat@tpqalbayan.sch.id',
@@ -268,7 +303,12 @@ export function getSettings(db: Database.Database): InstitutionSettings {
     | undefined;
   if (!row) return { ...DEFAULT_SETTINGS };
   try {
-    return { ...DEFAULT_SETTINGS, ...JSON.parse(row.value) };
+    const parsed = JSON.parse(row.value) as Partial<InstitutionSettings>;
+    return {
+      ...DEFAULT_SETTINGS,
+      ...parsed,
+      logoUrl: !parsed.logoUrl || parsed.logoUrl === LEGACY_LOGO_URL ? OFFICIAL_LOGO_URL : parsed.logoUrl,
+    };
   } catch {
     return { ...DEFAULT_SETTINGS };
   }
@@ -281,6 +321,188 @@ export function saveSettings(db: Database.Database, settings: InstitutionSetting
      ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`
   ).run('institution', JSON.stringify(settings), now);
 }
+
+// ---- MFA SECURITY SETTINGS ----
+
+interface MfaServerRecord {
+  mfaEnabled: boolean;
+  mfaPasswordHash: string;
+  mfaPinHash: string;
+  isDefaultUnifiedPin: boolean;
+  updatedAt: string;
+}
+
+const DEFAULT_UNIFIED_MFA_CODE = '292802';
+
+function getOrSeedMfaRecord(db: Database.Database): MfaServerRecord {
+  const row = db.prepare('SELECT value, updated_at FROM settings WHERE key = ?').get('mfa_security') as
+    | { value: string; updated_at: string }
+    | undefined;
+  if (row) {
+    try {
+      const parsed = JSON.parse(row.value) as MfaServerRecord;
+      return {
+        mfaEnabled: parsed.mfaEnabled !== false,
+        mfaPasswordHash: parsed.mfaPasswordHash || hashPassword(DEFAULT_UNIFIED_MFA_CODE),
+        mfaPinHash: parsed.mfaPinHash || hashPassword(DEFAULT_UNIFIED_MFA_CODE),
+        isDefaultUnifiedPin: Boolean(parsed.isDefaultUnifiedPin),
+        updatedAt: parsed.updatedAt || row.updated_at,
+      };
+    } catch {
+      // Fall through to re-seed defaults cleanly
+    }
+  }
+  const now = new Date().toISOString();
+  const initialPassword = process.env.ADMIN_MFA_PASSWORD?.trim() || DEFAULT_UNIFIED_MFA_CODE;
+  const initialPin = process.env.ADMIN_MFA_PIN?.trim() || DEFAULT_UNIFIED_MFA_CODE;
+  const record: MfaServerRecord = {
+    mfaEnabled: true,
+    mfaPasswordHash: hashPassword(initialPassword),
+    mfaPinHash: hashPassword(initialPin),
+    isDefaultUnifiedPin: initialPassword === DEFAULT_UNIFIED_MFA_CODE && initialPin === DEFAULT_UNIFIED_MFA_CODE,
+    updatedAt: now,
+  };
+  db.prepare(
+    `INSERT INTO settings (key, value, updated_at) VALUES (?, ?, ?)
+     ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`
+  ).run('mfa_security', JSON.stringify(record), now);
+  return record;
+}
+
+export function getMfaSecuritySummary(db: Database.Database): MfaSecuritySummary {
+  const rec = getOrSeedMfaRecord(db);
+  return {
+    mfaEnabled: rec.mfaEnabled,
+    isDefaultUnifiedPin: rec.isDefaultUnifiedPin,
+    updatedAt: rec.updatedAt || null,
+  };
+}
+
+export function verifyAdminMfaCredentials(
+  db: Database.Database,
+  mfaPassword: string,
+  mfaPin: string
+): boolean {
+  const rec = getOrSeedMfaRecord(db);
+  const envPass = process.env.ADMIN_MFA_PASSWORD?.trim();
+  const envPin = process.env.ADMIN_MFA_PIN?.trim();
+
+  const passOk = envPass
+    ? timingSafeStringEqual(mfaPassword, envPass)
+    : verifyPassword(mfaPassword, rec.mfaPasswordHash);
+  const pinOk = envPin
+    ? timingSafeStringEqual(mfaPin, envPin)
+    : verifyPassword(mfaPin, rec.mfaPinHash);
+
+  return passOk && pinOk;
+}
+
+export function saveMfaSecurityConfig(
+  db: Database.Database,
+  opts: { mfaEnabled: boolean; newMfaPassword?: string; newMfaPin?: string }
+): MfaSecuritySummary {
+  const current = getOrSeedMfaRecord(db);
+  const now = new Date().toISOString();
+  const nextPassHash = opts.newMfaPassword ? hashPassword(opts.newMfaPassword) : current.mfaPasswordHash;
+  const nextPinHash = opts.newMfaPin ? hashPassword(opts.newMfaPin) : current.mfaPinHash;
+  const isDefault =
+    opts.newMfaPassword || opts.newMfaPin
+      ? opts.newMfaPassword === DEFAULT_UNIFIED_MFA_CODE && opts.newMfaPin === DEFAULT_UNIFIED_MFA_CODE
+      : current.isDefaultUnifiedPin;
+
+  const nextRecord: MfaServerRecord = {
+    mfaEnabled: opts.mfaEnabled,
+    mfaPasswordHash: nextPassHash,
+    mfaPinHash: nextPinHash,
+    isDefaultUnifiedPin: isDefault,
+    updatedAt: now,
+  };
+  db.prepare(
+    `INSERT INTO settings (key, value, updated_at) VALUES (?, ?, ?)
+     ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`
+  ).run('mfa_security', JSON.stringify(nextRecord), now);
+
+  return {
+    mfaEnabled: nextRecord.mfaEnabled,
+    isDefaultUnifiedPin: nextRecord.isDefaultUnifiedPin,
+    updatedAt: now,
+  };
+}
+
+export function cleanupExpiredMfaChallenges(db: Database.Database): void {
+  db.prepare('DELETE FROM mfa_challenges WHERE expires_at < ?').run(new Date().toISOString());
+}
+
+// ---- APPS SCRIPT & GOOGLE SHEETS SYNC CONFIG ----
+
+export interface AppsScriptServerRecord {
+  webAppUrl: string;
+  secret: string;
+  autoSync: boolean;
+  lastSyncAt: string | null;
+  lastSyncStatus: string;
+}
+
+export function getAppsScriptServerConfig(db: Database.Database): AppsScriptServerRecord {
+  const row = db.prepare('SELECT value FROM settings WHERE key = ?').get('apps_script') as
+    | { value: string }
+    | undefined;
+  let stored: Partial<AppsScriptServerRecord> = {};
+  if (row) {
+    try {
+      stored = JSON.parse(row.value) as Partial<AppsScriptServerRecord>;
+    } catch {
+      stored = {};
+    }
+  }
+  return {
+    webAppUrl: (stored.webAppUrl || process.env.APPS_SCRIPT_URL || '').trim(),
+    secret: (stored.secret || process.env.APPS_SCRIPT_SECRET || '').trim(),
+    autoSync: Boolean(stored.autoSync),
+    lastSyncAt: stored.lastSyncAt || null,
+    lastSyncStatus: stored.lastSyncStatus || 'Belum terhubung',
+  };
+}
+
+function maskSecret(secret: string): string {
+  if (!secret) return '';
+  if (secret.length <= 4) return '••••';
+  return `${secret.slice(0, 2)}••••••${secret.slice(-2)}`;
+}
+
+export function getAppsScriptPublicConfig(db: Database.Database): AppsScriptConfig {
+  const rec = getAppsScriptServerConfig(db);
+  return {
+    webAppUrl: rec.webAppUrl,
+    hasSecret: Boolean(rec.secret),
+    secretPreview: maskSecret(rec.secret),
+    autoSync: rec.autoSync,
+    lastSyncAt: rec.lastSyncAt,
+    lastSyncStatus: rec.lastSyncStatus,
+  };
+}
+
+export function saveAppsScriptServerConfig(
+  db: Database.Database,
+  patch: Partial<AppsScriptServerRecord>
+): AppsScriptConfig {
+  const current = getAppsScriptServerConfig(db);
+  const now = new Date().toISOString();
+  const next: AppsScriptServerRecord = {
+    webAppUrl: patch.webAppUrl !== undefined ? patch.webAppUrl.trim() : current.webAppUrl,
+    secret: patch.secret !== undefined ? patch.secret.trim() : current.secret,
+    autoSync: patch.autoSync !== undefined ? Boolean(patch.autoSync) : current.autoSync,
+    lastSyncAt: patch.lastSyncAt !== undefined ? patch.lastSyncAt : current.lastSyncAt,
+    lastSyncStatus: patch.lastSyncStatus !== undefined ? patch.lastSyncStatus : current.lastSyncStatus,
+  };
+  db.prepare(
+    `INSERT INTO settings (key, value, updated_at) VALUES (?, ?, ?)
+     ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`
+  ).run('apps_script', JSON.stringify(next), now);
+  return getAppsScriptPublicConfig(db);
+}
+
+// ---- TEMPLATES ----
 
 export function saveTemplateToDb(db: Database.Database, tpl: CardTemplate): void {
   const insertTpl = db.prepare(`
@@ -447,12 +669,64 @@ export function logActivity(
   ).run(generateId('log'), actorName, actorRole, action, entityType, entityId, detail, new Date().toISOString());
 }
 
+function upgradeLegacyLogosAndStarterTemplates(db: Database.Database): void {
+  // 1. Upgrade institution settings if still referencing the legacy generated logo
+  const instRow = db.prepare('SELECT value FROM settings WHERE key = ?').get('institution') as
+    | { value: string }
+    | undefined;
+  if (instRow) {
+    try {
+      const parsed = JSON.parse(instRow.value) as InstitutionSettings;
+      if (!parsed.logoUrl || parsed.logoUrl === LEGACY_LOGO_URL) {
+        parsed.logoUrl = OFFICIAL_LOGO_URL;
+        saveSettings(db, parsed);
+      }
+    } catch {
+      // Ignore corrupt JSON
+    }
+  }
+
+  // 2. Upgrade existing card snapshots that still hold the legacy logo URL
+  const cardRows = db.prepare('SELECT id, snapshot_json FROM member_cards').all() as Array<{
+    id: string;
+    snapshot_json: string;
+  }>;
+  const updCard = db.prepare('UPDATE member_cards SET snapshot_json = ? WHERE id = ?');
+  for (const row of cardRows) {
+    if (row.snapshot_json.includes(LEGACY_LOGO_URL)) {
+      updCard.run(row.snapshot_json.split(LEGACY_LOGO_URL).join(OFFICIAL_LOGO_URL), row.id);
+    }
+  }
+
+  // 3. Upgrade built-in starter templates if they predate the smart-chip executive redesign
+  const starterIds = new Set([
+    'tpl-emerald-premium',
+    'tpl-forest-gold',
+    'tpl-islamic-classic',
+    'tpl-minimalist-ivory',
+    'tpl-modern-education',
+  ]);
+  const existingTemplates = listTemplatesFromDb(db);
+  const starters = createStarterTemplates();
+  for (const existing of existingTemplates) {
+    if (!starterIds.has(existing.id)) continue;
+    const hasChip = existing.elements.some((el) => el.type === 'chip');
+    if (!hasChip) {
+      const updated = starters.find((s) => s.id === existing.id);
+      if (updated) {
+        saveTemplateToDb(db, { ...updated, isDefault: existing.isDefault });
+      }
+    }
+  }
+}
+
 function seedInitialData(db: Database.Database): void {
   // 1. Settings
-  const settingsCount = (db.prepare('SELECT COUNT(*) as cnt FROM settings').get() as { cnt: number }).cnt;
-  if (settingsCount === 0) {
+  const instRow = db.prepare('SELECT key FROM settings WHERE key = ?').get('institution');
+  if (!instRow) {
     saveSettings(db, DEFAULT_SETTINGS);
   }
+  getOrSeedMfaRecord(db);
 
   // 2. Card Templates
   const tplCount = (db.prepare('SELECT COUNT(*) as cnt FROM card_templates').get() as { cnt: number }).cnt;
@@ -460,6 +734,8 @@ function seedInitialData(db: Database.Database): void {
     for (const tpl of createStarterTemplates()) {
       saveTemplateToDb(db, tpl);
     }
+  } else {
+    upgradeLegacyLogosAndStarterTemplates(db);
   }
 
   // 3. Initial Demonstration Members & Cards

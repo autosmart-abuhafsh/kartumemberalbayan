@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
   --color-emerald-primary: #176B45;
@@ -21,6 +22,13 @@
     font-family: var(--font-sans);
     color: #26352D;
     background-color: #FAF9F2;
+    color-scheme: light;
+  }
+
+  html.dark {
+    color: #ECF3EE;
+    background-color: #0B1410;
+    color-scheme: dark;
   }
 
   button,
@@ -28,8 +36,8 @@
   input,
   select,
   textarea {
-    transition-property: color, background-color, border-color, opacity, transform, box-shadow;
-    transition-duration: 180ms;
+    transition-property: color, background-color, border-color, opacity, box-shadow;
+    transition-duration: 160ms;
     transition-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
   }
 
@@ -51,9 +59,91 @@
   background-image: url("data:image/svg+xml,%3Csvg width='48' height='48' viewBox='0 0 48 48' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' stroke='%23C5A45D' stroke-opacity='0.11' stroke-width='0.8'%3E%3Cpath d='M24 0L31 17L48 24L31 31L24 48L17 31L0 24L17 17Z'/%3E%3Ccircle cx='24' cy='24' r='5'/%3E%3C/g%3E%3C/svg%3E");
 }
 
+/* Smooth GPU-composited ambient animations */
+@keyframes albayanFloatSlow {
+  0%, 100% {
+    transform: translate3d(0px, 0px, 0px) scale(1);
+  }
+  50% {
+    transform: translate3d(28px, -22px, 0px) scale(1.06);
+  }
+}
+
+@keyframes albayanFloatReverse {
+  0%, 100% {
+    transform: translate3d(0px, 0px, 0px) scale(1);
+  }
+  50% {
+    transform: translate3d(-24px, 24px, 0px) scale(1.05);
+  }
+}
+
+@keyframes albayanOrbitSlow {
+  0% {
+    transform: rotate(0deg);
+  }
+  100% {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes albayanPulseRing {
+  0% {
+    transform: scale(0.92);
+    opacity: 0.7;
+  }
+  70% {
+    transform: scale(1.18);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(1.18);
+    opacity: 0;
+  }
+}
+
+@keyframes albayanProgressFill {
+  0% {
+    transform: scaleX(0);
+  }
+  100% {
+    transform: scaleX(1);
+  }
+}
+
+.animate-albayan-float {
+  animation: albayanFloatSlow 18s ease-in-out infinite;
+  will-change: transform;
+}
+
+.animate-albayan-float-reverse {
+  animation: albayanFloatReverse 22s ease-in-out infinite;
+  will-change: transform;
+}
+
+.animate-albayan-orbit {
+  animation: albayanOrbitSlow 48s linear infinite;
+}
+
+.animate-albayan-orbit-reverse {
+  animation: albayanOrbitSlow 60s linear infinite reverse;
+}
+
+.animate-albayan-pulse-ring {
+  animation: albayanPulseRing 2s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+  will-change: transform, opacity;
+}
+
+.animate-albayan-progress {
+  transform-origin: left center;
+  animation: albayanProgressFill 3.2s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  will-change: transform;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
 }
@@ -61,6 +151,7 @@
 @media print {
   body {
     background: #FFFFFF !important;
+    color: #26352D !important;
     margin: 0 !important;
     padding: 0 !important;
   }

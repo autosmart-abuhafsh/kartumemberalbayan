@@ -2,6 +2,11 @@ node_modules/
 build/
 dist/
 coverage/
+data/
+*.db
+*.db-wal
+*.db-shm
+.vercel/
 .DS_Store
 *.log
 .env*

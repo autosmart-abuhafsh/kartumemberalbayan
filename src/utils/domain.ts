@@ -12,6 +12,7 @@ import type {
 
 export const CR80_WIDTH_MM = 85.6;
 export const CR80_HEIGHT_MM = 53.98;
+export const OFFICIAL_LOGO_URL = '/assets/aistudio/LOGO_TPQ_AL_BAYAN_1024X1024_36f0cad9.jpg';
 
 export const ALLOWED_IMAGE_MIMES = new Set(['image/png', 'image/jpeg', 'image/webp']);
 export const MAX_IMAGE_BYTES = 2 * 1024 * 1024; // 2MB
@@ -396,7 +397,11 @@ export function isSafeImageUrl(url: string | null | undefined): boolean {
   if (!url) return true;
   const trimmed = url.trim();
   if (trimmed === '') return true;
-  if (trimmed.startsWith('/src/assets/images/') || trimmed.startsWith('/uploads/')) {
+  if (
+    trimmed.startsWith('/src/assets/images/') ||
+    trimmed.startsWith('/assets/') ||
+    trimmed.startsWith('/uploads/')
+  ) {
     return !trimmed.includes('..');
   }
   const match = /^data:(image\/(?:png|jpeg|webp));base64,([A-Za-z0-9+/=]+)$/.exec(trimmed);
@@ -405,6 +410,48 @@ export function isSafeImageUrl(url: string | null | undefined): boolean {
   if (!ALLOWED_IMAGE_MIMES.has(mime)) return false;
   const estimatedBytes = Math.ceil((base64.length * 3) / 4);
   return estimatedBytes <= MAX_IMAGE_BYTES;
+}
+
+const ALLOWED_APPS_SCRIPT_HOSTS = new Set([
+  'script.google.com',
+  'script.googleusercontent.com',
+]);
+
+export function validateAppsScriptUrl(rawUrl: string): { valid: boolean; normalizedUrl?: string; error?: string } {
+  const trimmed = (rawUrl || '').trim();
+  if (!trimmed) {
+    return { valid: true, normalizedUrl: '' };
+  }
+  let parsed: URL;
+  try {
+    parsed = new URL(trimmed);
+  } catch {
+    return { valid: false, error: 'Format URL Apps Script tidak valid.' };
+  }
+  if (parsed.protocol !== 'https:') {
+    return { valid: false, error: 'URL Apps Script wajib menggunakan protokol HTTPS.' };
+  }
+  if (parsed.username || parsed.password) {
+    return { valid: false, error: 'URL Apps Script tidak boleh mengandung kredensial.' };
+  }
+  const host = parsed.hostname.toLowerCase();
+  if (!ALLOWED_APPS_SCRIPT_HOSTS.has(host)) {
+    return {
+      valid: false,
+      error: 'Host harus berasal dari script.google.com atau script.googleusercontent.com.',
+    };
+  }
+  if (!parsed.pathname.includes('/macros/')) {
+    return {
+      valid: false,
+      error: 'Gunakan URL Web App Deployment Google Apps Script (/macros/s/.../exec).',
+    };
+  }
+  return { valid: true, normalizedUrl: parsed.toString() };
+}
+
+export function validateSixDigitPin(pin: string): boolean {
+  return /^\d{6}$/.test((pin || '').trim());
 }
 
 export function computeDashboardMetrics(members: Member[], cards: MemberCard[]): DashboardMetrics {

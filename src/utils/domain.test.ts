@@ -8,8 +8,11 @@ import {
   isSafeImageUrl,
   mapCardStatusToVerificationCode,
   normalizeWhatsapp,
+  OFFICIAL_LOGO_URL,
+  validateAppsScriptUrl,
   validateImportRows,
   validateMemberInput,
+  validateSixDigitPin,
 } from './domain';
 import type { Member, MemberCard } from '../types';
 
@@ -90,12 +93,34 @@ test('canPerformAction enforces RBAC boundaries across all 4 roles', () => {
   assert.equal(canPerformAction('member', 'member_portal'), true);
 });
 
-test('isSafeImageUrl blocks javascript, SVG data URIs, and traversal paths', () => {
+test('isSafeImageUrl allows official logo asset and blocks javascript, SVG data URIs, and traversal paths', () => {
+  assert.equal(isSafeImageUrl(OFFICIAL_LOGO_URL), true);
   assert.equal(isSafeImageUrl('/src/assets/images/albayan_logo.jpg'), true);
   assert.equal(isSafeImageUrl('data:image/png;base64,iVBORw0KGgo='), true);
   assert.equal(isSafeImageUrl('data:image/svg+xml;base64,PHN2Zz4='), false);
   assert.equal(isSafeImageUrl('javascript:alert(1)'), false);
-  assert.equal(isSafeImageUrl('/src/assets/images/../../etc/passwd'), false);
+  assert.equal(isSafeImageUrl('/assets/../../etc/passwd'), false);
+});
+
+test('validateAppsScriptUrl allows Google Apps Script Web App URLs and blocks SSRF targets', () => {
+  assert.equal(validateAppsScriptUrl('').valid, true);
+  assert.equal(
+    validateAppsScriptUrl('https://script.google.com/macros/s/AKfycbx12345/exec').valid,
+    true
+  );
+  assert.equal(
+    validateAppsScriptUrl('http://script.google.com/macros/s/AKfycbx12345/exec').valid,
+    false
+  );
+  assert.equal(validateAppsScriptUrl('https://127.0.0.1/macros/s/abc/exec').valid, false);
+  assert.equal(validateAppsScriptUrl('https://169.254.169.254/latest/meta-data').valid, false);
+  assert.equal(validateAppsScriptUrl('https://evil.example.com/macros/s/abc/exec').valid, false);
+});
+
+test('validateSixDigitPin enforces exact 6 numeric digits', () => {
+  assert.equal(validateSixDigitPin('292802'), true);
+  assert.equal(validateSixDigitPin('12345'), false);
+  assert.equal(validateSixDigitPin('abcdef'), false);
 });
 
 test('computeDashboardMetrics counts categories and card states accurately', () => {

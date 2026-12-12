@@ -1,6 +1,7 @@
 import type {
   ActivityLog,
   Announcement,
+  AppsScriptConfig,
   CardStatus,
   CardTemplate,
   CardVersion,
@@ -8,6 +9,7 @@ import type {
   InstitutionSettings,
   Member,
   MemberCard,
+  MfaSecuritySummary,
   ProfileChangeRequest,
   UserAccount,
   UserRole,
@@ -62,24 +64,38 @@ export interface AuthUser {
   memberId: string | null;
 }
 
+export interface AuthChallengeResponse {
+  mfaRequired?: boolean;
+  mfaToken?: string;
+  token?: string;
+  user: AuthUser;
+}
+
 export const api = {
   getAuthStatus: () =>
     request<{
       needsSetup: boolean;
       hasEnvPasscode: boolean;
+      mfaEnabled: boolean;
       institutionName: string;
       institutionLogo: string;
       institutionTagline: string;
     }>('/api/auth/status'),
 
   setupAdmin: (payload: { username: string; fullName: string; password: string }) =>
-    request<{ token: string; user: AuthUser }>('/api/auth/setup', {
+    request<AuthChallengeResponse>('/api/auth/setup', {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
 
   login: (payload: { identifier: string; password: string; portal: 'admin' | 'member' }) =>
-    request<{ token: string; user: AuthUser }>('/api/auth/login', {
+    request<AuthChallengeResponse>('/api/auth/login', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  verifyMfa: (payload: { mfaToken: string; mfaPassword: string; mfaPin: string }) =>
+    request<{ token: string; user: AuthUser }>('/api/auth/verify-mfa', {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
@@ -225,6 +241,52 @@ export const api = {
       method: 'PUT',
       body: JSON.stringify(payload),
     }),
+
+  getMfaConfig: () => request<{ mfa: MfaSecuritySummary }>('/api/settings/mfa'),
+
+  updateMfaConfig: (payload: {
+    mfaEnabled: boolean;
+    newMfaPassword?: string;
+    newMfaPin?: string;
+  }) =>
+    request<{ mfa: MfaSecuritySummary }>('/api/settings/mfa', {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    }),
+
+  getAppsScriptConfig: () => request<{ config: AppsScriptConfig }>('/api/integrations/apps-script'),
+
+  saveAppsScriptConfig: (payload: {
+    webAppUrl: string;
+    secret?: string;
+    clearSecret?: boolean;
+    autoSync: boolean;
+  }) =>
+    request<{ config: AppsScriptConfig }>('/api/integrations/apps-script', {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    }),
+
+  testAppsScript: (payload?: { webAppUrl?: string; secret?: string }) =>
+    request<{ ok: boolean; result: any; config: AppsScriptConfig }>(
+      '/api/integrations/apps-script/test',
+      {
+        method: 'POST',
+        body: JSON.stringify(payload || {}),
+      }
+    ),
+
+  syncAppsScriptPush: () =>
+    request<{ ok: boolean; result: any; config: AppsScriptConfig }>(
+      '/api/integrations/apps-script/sync',
+      { method: 'POST' }
+    ),
+
+  pullAppsScript: () =>
+    request<{ ok: boolean; importedCount: number; config: AppsScriptConfig }>(
+      '/api/integrations/apps-script/pull',
+      { method: 'POST' }
+    ),
 
   runSafeMigration: () =>
     request<{

@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { api, type AuthUser } from '../api';
 import { CardCanvas } from '../components/CardCanvas';
+import { ThemeToggleButton } from '../components/ThemeContext';
 import type {
   Announcement,
   CardSide,
@@ -29,7 +30,7 @@ import {
   renderCardSideToDataUrl,
   triggerDownload,
 } from '../utils/cardRenderer';
-import { formatIndonesianDate, getMemberClassOrRole } from '../utils/domain';
+import { OFFICIAL_LOGO_URL, formatIndonesianDate, getMemberClassOrRole } from '../utils/domain';
 
 interface MemberPortalViewProps {
   user: AuthUser;
@@ -176,18 +177,18 @@ export const MemberPortalView: React.FC<MemberPortalViewProps> = ({
   };
 
   return (
-    <div className="min-h-screen bg-[#FAF9F2] flex flex-col">
+    <div className="min-h-screen bg-transparent flex flex-col relative z-10">
       {/* Clean 3-Zone Top Bar */}
-      <header className="bg-white border-b border-[#E3EAE3] sticky top-0 z-30">
-        <div className="max-w-5xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-6">
+      <header className="bg-white/90 dark:bg-[#0B1912]/90 backdrop-blur-md border-b border-[#E3EAE3] dark:border-emerald-900/50 sticky top-0 z-30">
+        <div className="max-w-5xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4 sm:gap-6">
           <div className="flex items-center gap-2.5 whitespace-nowrap shrink-0">
             <img
-              src={settings?.logoUrl || '/src/assets/images/albayan_logo_1796005074570.jpg'}
+              src={settings?.logoUrl || OFFICIAL_LOGO_URL}
               alt="Al Bayan"
               referrerPolicy="no-referrer"
-              className="w-8 h-8 rounded-lg object-contain border border-[#E3EAE3] p-0.5"
+              className="w-9 h-9 rounded-full object-contain bg-white border border-[#C5A45D]/60 p-0.5"
             />
-            <span className="font-bold text-[#12452F] text-base tracking-tight">AL BAYAN</span>
+            <span className="font-bold text-[#12452F] dark:text-[#ECF5F0] text-base tracking-tight">AL BAYAN</span>
           </div>
 
           <nav aria-label="Navigasi portal anggota" className="hidden md:flex items-center gap-6 text-sm font-medium">
@@ -205,8 +206,8 @@ export const MemberPortalView: React.FC<MemberPortalViewProps> = ({
                 onClick={() => setTab(key)}
                 className={`py-1 whitespace-nowrap shrink-0 ${
                   tab === key
-                    ? 'text-[#12452F] font-semibold border-b-2 border-[#176B45]'
-                    : 'text-[#718078] hover:text-[#26352D]'
+                    ? 'text-[#12452F] dark:text-emerald-300 font-semibold border-b-2 border-[#176B45] dark:border-emerald-400'
+                    : 'text-[#718078] dark:text-[#93B0A1] hover:text-[#26352D] dark:hover:text-white'
                 }`}
               >
                 {label}
@@ -214,18 +215,21 @@ export const MemberPortalView: React.FC<MemberPortalViewProps> = ({
             ))}
           </nav>
 
-          <button
-            type="button"
-            onClick={onLogout}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-[#12452F] bg-[#E5F2E9] rounded-lg hover:bg-[#d5eadb] whitespace-nowrap shrink-0"
-          >
-            <LogOut className="w-3.5 h-3.5" />
-            Keluar
-          </button>
+          <div className="flex items-center gap-2 shrink-0">
+            <ThemeToggleButton compact />
+            <button
+              type="button"
+              onClick={onLogout}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-[#12452F] dark:text-emerald-200 bg-[#E5F2E9] dark:bg-emerald-950/70 rounded-lg hover:bg-[#d5eadb] dark:hover:bg-emerald-900/70 whitespace-nowrap shrink-0"
+            >
+              <LogOut className="w-3.5 h-3.5" />
+              Keluar
+            </button>
+          </div>
         </div>
 
         {/* Mobile navigation row */}
-        <div className="md:hidden border-t border-[#E3EAE3] px-2 py-1.5 grid grid-cols-4 gap-1 bg-white">
+        <div className="md:hidden border-t border-[#E3EAE3] dark:border-emerald-900/50 px-2 py-1.5 grid grid-cols-4 gap-1 bg-white/95 dark:bg-[#0B1912]/95">
           {(
             [
               ['dashboard', 'Beranda', Home],
@@ -239,7 +243,9 @@ export const MemberPortalView: React.FC<MemberPortalViewProps> = ({
               type="button"
               onClick={() => setTab(key)}
               className={`flex flex-col items-center py-1.5 rounded-lg text-[11px] font-semibold ${
-                tab === key ? 'bg-[#E5F2E9] text-[#12452F]' : 'text-[#718078]'
+                tab === key
+                  ? 'bg-[#E5F2E9] dark:bg-emerald-950/80 text-[#12452F] dark:text-emerald-300'
+                  : 'text-[#718078] dark:text-[#93B0A1]'
               }`}
             >
               <Icon className="w-4 h-4 mb-0.5" />
@@ -251,14 +257,16 @@ export const MemberPortalView: React.FC<MemberPortalViewProps> = ({
 
       <main className="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 py-8">
         {loading || !member || !settings ? (
-          <div className="py-16 text-center text-sm text-[#718078]">Memuat data keanggotaan Anda...</div>
+          <div className="py-16 text-center text-sm text-[#718078] dark:text-[#93B0A1]">
+            Memuat data keanggotaan Anda...
+          </div>
         ) : (
           <>
             {tab === 'dashboard' && (
               <div className="space-y-6">
-                <div className="bg-white border border-[#E3EAE3] rounded-2xl p-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-5">
+                <div className="bg-white/95 dark:bg-[#0D1E16]/90 border border-[#E3EAE3] dark:border-emerald-900/50 rounded-2xl p-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-5">
                   <div className="flex items-center gap-4">
-                    <div className="w-16 h-16 rounded-xl bg-[#E5F2E9] overflow-hidden border border-[#E3EAE3] shrink-0 flex items-center justify-center">
+                    <div className="w-16 h-16 rounded-xl bg-[#E5F2E9] dark:bg-emerald-950/70 overflow-hidden border border-[#E3EAE3] dark:border-emerald-900/60 shrink-0 flex items-center justify-center">
                       {member.photoUrl ? (
                         <img
                           src={member.photoUrl}
@@ -267,17 +275,17 @@ export const MemberPortalView: React.FC<MemberPortalViewProps> = ({
                           className="w-full h-full object-cover"
                         />
                       ) : (
-                        <span className="text-lg font-bold text-[#176B45]">
+                        <span className="text-lg font-bold text-[#176B45] dark:text-emerald-300">
                           {member.fullName.slice(0, 2).toUpperCase()}
                         </span>
                       )}
                     </div>
                     <div>
-                      <h1 className="text-xl sm:text-2xl font-bold text-[#26352D]">
+                      <h1 className="text-xl sm:text-2xl font-bold text-[#26352D] dark:text-[#ECF5F0]">
                         Assalamu&apos;alaikum, {member.fullName}.
                       </h1>
-                      <div className="text-xs text-[#718078] mt-1 flex flex-wrap items-center gap-2">
-                        <span className="font-mono font-semibold text-[#12452F]">{member.memberCode}</span>
+                      <div className="text-xs text-[#718078] dark:text-[#93B0A1] mt-1 flex flex-wrap items-center gap-2">
+                        <span className="font-mono font-semibold text-[#12452F] dark:text-emerald-300">{member.memberCode}</span>
                         <span>·</span>
                         <span>{member.category}</span>
                         <span>·</span>
@@ -288,7 +296,7 @@ export const MemberPortalView: React.FC<MemberPortalViewProps> = ({
                   <button
                     type="button"
                     onClick={() => setTab('card')}
-                    className="px-4 py-2.5 rounded-lg bg-[#12452F] text-white text-xs font-semibold hover:bg-[#176B45] whitespace-nowrap"
+                    className="px-4 py-2.5 rounded-lg bg-[#12452F] dark:bg-emerald-600 text-white text-xs font-semibold hover:bg-[#176B45] dark:hover:bg-emerald-500 whitespace-nowrap"
                   >
                     Buka Kartu Digital
                   </button>
@@ -296,10 +304,10 @@ export const MemberPortalView: React.FC<MemberPortalViewProps> = ({
 
                 <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
                   {/* Card Quick Preview */}
-                  <div className="lg:col-span-7 bg-white border border-[#E3EAE3] rounded-2xl p-5 flex flex-col items-center">
+                  <div className="lg:col-span-7 bg-white/95 dark:bg-[#0D1E16]/90 border border-[#E3EAE3] dark:border-emerald-900/50 rounded-2xl p-5 flex flex-col items-center">
                     <div className="w-full flex items-center justify-between mb-4">
-                      <h2 className="text-base font-bold text-[#26352D]">Pratinjau Kartu Identitas</h2>
-                      <span className="text-xs font-semibold text-[#176B45]">
+                      <h2 className="text-base font-bold text-[#26352D] dark:text-[#ECF5F0]">Pratinjau Kartu Identitas</h2>
+                      <span className="text-xs font-semibold text-[#176B45] dark:text-emerald-400">
                         {card ? card.status : 'Belum Diterbitkan'}
                       </span>
                     </div>
@@ -315,24 +323,24 @@ export const MemberPortalView: React.FC<MemberPortalViewProps> = ({
                         />
                       </div>
                     ) : (
-                      <div className="py-12 text-center text-sm text-[#718078]">
+                      <div className="py-12 text-center text-sm text-[#718078] dark:text-[#93B0A1]">
                         Kartu digital Anda sedang disiapkan oleh sekretariat lembaga.
                       </div>
                     )}
                   </div>
 
                   {/* Announcements */}
-                  <div className="lg:col-span-5 bg-white border border-[#E3EAE3] rounded-2xl p-5">
-                    <h2 className="text-base font-bold text-[#26352D] mb-4">Informasi Terbaru</h2>
-                    <div className="divide-y divide-[#E3EAE3]">
+                  <div className="lg:col-span-5 bg-white/95 dark:bg-[#0D1E16]/90 border border-[#E3EAE3] dark:border-emerald-900/50 rounded-2xl p-5">
+                    <h2 className="text-base font-bold text-[#26352D] dark:text-[#ECF5F0] mb-4">Informasi Terbaru</h2>
+                    <div className="divide-y divide-[#E3EAE3] dark:divide-emerald-900/40">
                       {announcements.length === 0 ? (
-                        <p className="text-xs text-[#718078] py-4">Belum ada pengumuman terbaru.</p>
+                        <p className="text-xs text-[#718078] dark:text-[#93B0A1] py-4">Belum ada pengumuman terbaru.</p>
                       ) : (
                         announcements.map((a) => (
                           <div key={a.id} className="py-3">
-                            <div className="text-xs text-[#718078]">{formatIndonesianDate(a.createdAt)}</div>
-                            <div className="text-sm font-bold text-[#26352D] mt-0.5">{a.title}</div>
-                            <p className="text-xs text-[#718078] mt-1 leading-relaxed">{a.content}</p>
+                            <div className="text-xs text-[#718078] dark:text-[#93B0A1]">{formatIndonesianDate(a.createdAt)}</div>
+                            <div className="text-sm font-bold text-[#26352D] dark:text-[#ECF5F0] mt-0.5">{a.title}</div>
+                            <p className="text-xs text-[#718078] dark:text-[#93B0A1] mt-1 leading-relaxed">{a.content}</p>
                           </div>
                         ))
                       )}
@@ -343,11 +351,11 @@ export const MemberPortalView: React.FC<MemberPortalViewProps> = ({
             )}
 
             {tab === 'card' && (
-              <div className="bg-white border border-[#E3EAE3] rounded-2xl p-6 space-y-6">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-[#E3EAE3]">
+              <div className="bg-white/95 dark:bg-[#0D1E16]/90 border border-[#E3EAE3] dark:border-emerald-900/50 rounded-2xl p-6 space-y-6">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-[#E3EAE3] dark:border-emerald-900/50">
                   <div>
-                    <h1 className="text-xl font-bold text-[#26352D]">Kartu Identitas Digital Saya</h1>
-                    <p className="text-xs text-[#718078] mt-0.5">
+                    <h1 className="text-xl font-bold text-[#26352D] dark:text-[#ECF5F0]">Kartu Identitas Digital Saya</h1>
+                    <p className="text-xs text-[#718078] dark:text-[#93B0A1] mt-0.5">
                       {card
                         ? `Status Kartu: ${card.status} · Versi v${card.version} · Berlaku s/d ${formatIndonesianDate(
                             card.expiresAt
@@ -360,8 +368,10 @@ export const MemberPortalView: React.FC<MemberPortalViewProps> = ({
                       <button
                         type="button"
                         onClick={() => setSide('front')}
-                        className={`px-3 py-1.5 text-xs font-semibold rounded-lg ${
-                          side === 'front' ? 'bg-[#12452F] text-white' : 'bg-[#FAF9F2] border border-[#E3EAE3]'
+                        className={`px-3 py-1.5 text-xs font-semibold rounded-lg whitespace-nowrap ${
+                          side === 'front'
+                            ? 'bg-[#12452F] dark:bg-emerald-600 text-white'
+                            : 'bg-[#FAF9F2] dark:bg-[#13291F] text-[#26352D] dark:text-[#ECF5F0] border border-[#E3EAE3] dark:border-emerald-900/60'
                         }`}
                       >
                         Sisi Depan
@@ -369,8 +379,10 @@ export const MemberPortalView: React.FC<MemberPortalViewProps> = ({
                       <button
                         type="button"
                         onClick={() => setSide('back')}
-                        className={`px-3 py-1.5 text-xs font-semibold rounded-lg ${
-                          side === 'back' ? 'bg-[#12452F] text-white' : 'bg-[#FAF9F2] border border-[#E3EAE3]'
+                        className={`px-3 py-1.5 text-xs font-semibold rounded-lg whitespace-nowrap ${
+                          side === 'back'
+                            ? 'bg-[#12452F] dark:bg-emerald-600 text-white'
+                            : 'bg-[#FAF9F2] dark:bg-[#13291F] text-[#26352D] dark:text-[#ECF5F0] border border-[#E3EAE3] dark:border-emerald-900/60'
                         }`}
                       >
                         Sisi Belakang
@@ -381,8 +393,8 @@ export const MemberPortalView: React.FC<MemberPortalViewProps> = ({
 
                 {card && template ? (
                   <>
-                    <div className="bg-[#FAF9F2] border border-[#E3EAE3] rounded-xl p-5 flex flex-col items-center gap-4">
-                      <div className="flex items-center gap-2 text-xs text-[#718078]">
+                    <div className="bg-[#FAF9F2] dark:bg-[#10241A] border border-[#E3EAE3] dark:border-emerald-900/50 rounded-xl p-5 flex flex-col items-center gap-4">
+                      <div className="flex items-center gap-2 text-xs text-[#718078] dark:text-[#93B0A1]">
                         <ZoomIn className="w-4 h-4" />
                         <label htmlFor="member-card-zoom">Perbesar / Perkecil</label>
                         <input
@@ -413,7 +425,7 @@ export const MemberPortalView: React.FC<MemberPortalViewProps> = ({
                         type="button"
                         disabled={exporting}
                         onClick={() => handleDownloadPng('front')}
-                        className="inline-flex items-center justify-center gap-1.5 py-2.5 px-3 text-xs font-semibold bg-[#FAF9F2] border border-[#E3EAE3] rounded-lg hover:border-[#176B45]"
+                        className="inline-flex items-center justify-center gap-1.5 py-2.5 px-3 text-xs font-semibold bg-[#FAF9F2] dark:bg-[#13291F] text-[#26352D] dark:text-[#ECF5F0] border border-[#E3EAE3] dark:border-emerald-900/60 rounded-lg hover:border-[#176B45]"
                       >
                         <Download className="w-4 h-4" />
                         PNG Depan
@@ -422,7 +434,7 @@ export const MemberPortalView: React.FC<MemberPortalViewProps> = ({
                         type="button"
                         disabled={exporting}
                         onClick={() => handleDownloadPng('back')}
-                        className="inline-flex items-center justify-center gap-1.5 py-2.5 px-3 text-xs font-semibold bg-[#FAF9F2] border border-[#E3EAE3] rounded-lg hover:border-[#176B45]"
+                        className="inline-flex items-center justify-center gap-1.5 py-2.5 px-3 text-xs font-semibold bg-[#FAF9F2] dark:bg-[#13291F] text-[#26352D] dark:text-[#ECF5F0] border border-[#E3EAE3] dark:border-emerald-900/60 rounded-lg hover:border-[#176B45]"
                       >
                         <Download className="w-4 h-4" />
                         PNG Belakang
@@ -431,7 +443,7 @@ export const MemberPortalView: React.FC<MemberPortalViewProps> = ({
                         type="button"
                         disabled={exporting}
                         onClick={handleDownloadPdf}
-                        className="inline-flex items-center justify-center gap-1.5 py-2.5 px-3 text-xs font-semibold text-white bg-[#12452F] rounded-lg hover:bg-[#176B45]"
+                        className="inline-flex items-center justify-center gap-1.5 py-2.5 px-3 text-xs font-semibold text-white bg-[#12452F] dark:bg-emerald-600 rounded-lg hover:bg-[#176B45] dark:hover:bg-emerald-500"
                       >
                         <Download className="w-4 h-4" />
                         Download PDF
@@ -439,7 +451,7 @@ export const MemberPortalView: React.FC<MemberPortalViewProps> = ({
                       <button
                         type="button"
                         onClick={() => setQrModalOpen(true)}
-                        className="inline-flex items-center justify-center gap-1.5 py-2.5 px-3 text-xs font-semibold text-[#12452F] bg-[#E5F2E9] rounded-lg"
+                        className="inline-flex items-center justify-center gap-1.5 py-2.5 px-3 text-xs font-semibold text-[#12452F] dark:text-emerald-200 bg-[#E5F2E9] dark:bg-emerald-950/70 rounded-lg"
                       >
                         <QrCode className="w-4 h-4" />
                         Lihat QR Code
@@ -447,7 +459,7 @@ export const MemberPortalView: React.FC<MemberPortalViewProps> = ({
                     </div>
                   </>
                 ) : (
-                  <div className="py-12 text-center text-sm text-[#718078]">
+                  <div className="py-12 text-center text-sm text-[#718078] dark:text-[#93B0A1]">
                     Kartu identitas digital belum tersedia untuk akun Anda.
                   </div>
                 )}
@@ -456,11 +468,11 @@ export const MemberPortalView: React.FC<MemberPortalViewProps> = ({
 
             {tab === 'profile' && (
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-                <div className="lg:col-span-6 bg-white border border-[#E3EAE3] rounded-2xl p-6">
-                  <h1 className="text-lg font-bold text-[#26352D] pb-3 border-b border-[#E3EAE3]">
+                <div className="lg:col-span-6 bg-white/95 dark:bg-[#0D1E16]/90 border border-[#E3EAE3] dark:border-emerald-900/50 rounded-2xl p-6">
+                  <h1 className="text-lg font-bold text-[#26352D] dark:text-[#ECF5F0] pb-3 border-b border-[#E3EAE3] dark:border-emerald-900/50">
                     Profil Identitas Resmi
                   </h1>
-                  <dl className="mt-4 divide-y divide-[#E3EAE3] text-sm">
+                  <dl className="mt-4 divide-y divide-[#E3EAE3] dark:divide-emerald-900/40 text-sm">
                     {[
                       ['Nama Lengkap', member.fullName],
                       ['Nomor ID', member.memberCode],
@@ -473,8 +485,8 @@ export const MemberPortalView: React.FC<MemberPortalViewProps> = ({
                       ['Status Keanggotaan', member.status],
                     ].map(([k, v]) => (
                       <div key={k} className="py-2.5 flex justify-between gap-4">
-                        <dt className="text-[#718078] shrink-0">{k}</dt>
-                        <dd className="font-medium text-[#26352D] text-right">{v}</dd>
+                        <dt className="text-[#718078] dark:text-[#93B0A1] shrink-0">{k}</dt>
+                        <dd className="font-medium text-[#26352D] dark:text-[#ECF5F0] text-right">{v}</dd>
                       </div>
                     ))}
                   </dl>
@@ -483,16 +495,16 @@ export const MemberPortalView: React.FC<MemberPortalViewProps> = ({
                 <div className="lg:col-span-6 space-y-6">
                   <form
                     onSubmit={handleSubmitChangeRequest}
-                    className="bg-white border border-[#E3EAE3] rounded-2xl p-6 space-y-4"
+                    className="bg-white/95 dark:bg-[#0D1E16]/90 border border-[#E3EAE3] dark:border-emerald-900/50 rounded-2xl p-6 space-y-4"
                   >
                     <div>
-                      <h2 className="text-base font-bold text-[#26352D]">Ajukan Perubahan Data Pribadi</h2>
-                      <p className="text-xs text-[#718078] mt-0.5">
+                      <h2 className="text-base font-bold text-[#26352D] dark:text-[#ECF5F0]">Ajukan Perubahan Data Pribadi</h2>
+                      <p className="text-xs text-[#718078] dark:text-[#93B0A1] mt-0.5">
                         Data resmi tidak dapat diubah langsung oleh anggota. Pengajuan akan diverifikasi sekretariat.
                       </p>
                     </div>
                     <div>
-                      <label className="block text-xs font-semibold text-[#26352D] mb-1">
+                      <label className="block text-xs font-semibold text-[#26352D] dark:text-[#ECF5F0] mb-1">
                         Nomor WhatsApp Baru (Opsional)
                       </label>
                       <input
@@ -500,11 +512,11 @@ export const MemberPortalView: React.FC<MemberPortalViewProps> = ({
                         value={reqWhatsapp}
                         onChange={(e) => setReqWhatsapp(e.target.value)}
                         placeholder={member.whatsapp || '0812xxxxxxxx'}
-                        className="w-full px-3 py-2 text-sm border border-[#E3EAE3] rounded-lg"
+                        className="w-full px-3 py-2 text-sm border border-[#E3EAE3] dark:border-emerald-900/60 bg-white dark:bg-[#10241A] text-[#26352D] dark:text-[#ECF5F0] rounded-lg"
                       />
                     </div>
                     <div>
-                      <label className="block text-xs font-semibold text-[#26352D] mb-1">
+                      <label className="block text-xs font-semibold text-[#26352D] dark:text-[#ECF5F0] mb-1">
                         Alamat Baru (Opsional)
                       </label>
                       <input
@@ -512,22 +524,22 @@ export const MemberPortalView: React.FC<MemberPortalViewProps> = ({
                         value={reqAddress}
                         onChange={(e) => setReqAddress(e.target.value)}
                         placeholder="Isi jika pindah alamat"
-                        className="w-full px-3 py-2 text-sm border border-[#E3EAE3] rounded-lg"
+                        className="w-full px-3 py-2 text-sm border border-[#E3EAE3] dark:border-emerald-900/60 bg-white dark:bg-[#10241A] text-[#26352D] dark:text-[#ECF5F0] rounded-lg"
                       />
                     </div>
                     <div>
-                      <label className="block text-xs font-semibold text-[#26352D] mb-1">
+                      <label className="block text-xs font-semibold text-[#26352D] dark:text-[#ECF5F0] mb-1">
                         Email Baru (Opsional)
                       </label>
                       <input
                         type="email"
                         value={reqEmail}
                         onChange={(e) => setReqEmail(e.target.value)}
-                        className="w-full px-3 py-2 text-sm border border-[#E3EAE3] rounded-lg"
+                        className="w-full px-3 py-2 text-sm border border-[#E3EAE3] dark:border-emerald-900/60 bg-white dark:bg-[#10241A] text-[#26352D] dark:text-[#ECF5F0] rounded-lg"
                       />
                     </div>
                     <div>
-                      <label className="block text-xs font-semibold text-[#26352D] mb-1">
+                      <label className="block text-xs font-semibold text-[#26352D] dark:text-[#ECF5F0] mb-1">
                         Alasan Perubahan *
                       </label>
                       <textarea
@@ -536,13 +548,13 @@ export const MemberPortalView: React.FC<MemberPortalViewProps> = ({
                         value={reqReason}
                         onChange={(e) => setReqReason(e.target.value)}
                         placeholder="Contoh: Nomor WhatsApp wali telah berganti."
-                        className="w-full px-3 py-2 text-sm border border-[#E3EAE3] rounded-lg"
+                        className="w-full px-3 py-2 text-sm border border-[#E3EAE3] dark:border-emerald-900/60 bg-white dark:bg-[#10241A] text-[#26352D] dark:text-[#ECF5F0] rounded-lg"
                       />
                     </div>
                     <button
                       type="submit"
                       disabled={submittingReq}
-                      className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-semibold text-white bg-[#12452F] rounded-lg hover:bg-[#176B45] disabled:opacity-50"
+                      className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-semibold text-white bg-[#12452F] dark:bg-emerald-600 rounded-lg hover:bg-[#176B45] dark:hover:bg-emerald-500 disabled:opacity-50"
                     >
                       <Send className="w-4 h-4" />
                       {submittingReq ? 'Mengirim...' : 'Kirim Pengajuan'}
@@ -550,16 +562,16 @@ export const MemberPortalView: React.FC<MemberPortalViewProps> = ({
                   </form>
 
                   {changeRequests.length > 0 && (
-                    <div className="bg-white border border-[#E3EAE3] rounded-2xl p-5">
-                      <h3 className="text-sm font-bold text-[#26352D] mb-3">Riwayat Pengajuan Saya</h3>
-                      <div className="divide-y divide-[#E3EAE3] text-xs">
+                    <div className="bg-white/95 dark:bg-[#0D1E16]/90 border border-[#E3EAE3] dark:border-emerald-900/50 rounded-2xl p-5">
+                      <h3 className="text-sm font-bold text-[#26352D] dark:text-[#ECF5F0] mb-3">Riwayat Pengajuan Saya</h3>
+                      <div className="divide-y divide-[#E3EAE3] dark:divide-emerald-900/40 text-xs">
                         {changeRequests.map((cr) => (
                           <div key={cr.id} className="py-2.5">
                             <div className="flex justify-between font-semibold">
-                              <span className="text-[#12452F]">{cr.status}</span>
-                              <span className="text-[#718078]">{formatIndonesianDate(cr.createdAt)}</span>
+                              <span className="text-[#12452F] dark:text-emerald-300">{cr.status}</span>
+                              <span className="text-[#718078] dark:text-[#93B0A1]">{formatIndonesianDate(cr.createdAt)}</span>
                             </div>
-                            <div className="text-[#26352D] mt-0.5">{cr.reason}</div>
+                            <div className="text-[#26352D] dark:text-[#ECF5F0] mt-0.5">{cr.reason}</div>
                           </div>
                         ))}
                       </div>
@@ -570,14 +582,14 @@ export const MemberPortalView: React.FC<MemberPortalViewProps> = ({
             )}
 
             {tab === 'account' && (
-              <div className="max-w-lg bg-white border border-[#E3EAE3] rounded-2xl p-6 space-y-4">
-                <h1 className="text-lg font-bold text-[#26352D]">Pengaturan Akun Portal</h1>
-                <p className="text-xs text-[#718078]">
-                  Masuk sebagai <strong className="text-[#26352D]">@{user.username}</strong> ({member.memberCode})
+              <div className="max-w-lg bg-white/95 dark:bg-[#0D1E16]/90 border border-[#E3EAE3] dark:border-emerald-900/50 rounded-2xl p-6 space-y-4">
+                <h1 className="text-lg font-bold text-[#26352D] dark:text-[#ECF5F0]">Pengaturan Akun Portal</h1>
+                <p className="text-xs text-[#718078] dark:text-[#93B0A1]">
+                  Masuk sebagai <strong className="text-[#26352D] dark:text-[#ECF5F0]">@{user.username}</strong> ({member.memberCode})
                 </p>
                 <form onSubmit={handlePasswordChange} className="space-y-4 pt-2">
                   <div>
-                    <label className="block text-xs font-semibold text-[#26352D] mb-1">
+                    <label className="block text-xs font-semibold text-[#26352D] dark:text-[#ECF5F0] mb-1">
                       Kata Sandi Saat Ini
                     </label>
                     <input
@@ -585,11 +597,11 @@ export const MemberPortalView: React.FC<MemberPortalViewProps> = ({
                       required
                       value={currentPassword}
                       onChange={(e) => setCurrentPassword(e.target.value)}
-                      className="w-full px-3 py-2 text-sm border border-[#E3EAE3] rounded-lg"
+                      className="w-full px-3 py-2 text-sm border border-[#E3EAE3] dark:border-emerald-900/60 bg-white dark:bg-[#10241A] text-[#26352D] dark:text-[#ECF5F0] rounded-lg"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold text-[#26352D] mb-1">
+                    <label className="block text-xs font-semibold text-[#26352D] dark:text-[#ECF5F0] mb-1">
                       Kata Sandi Baru (Min. 8 karakter)
                     </label>
                     <input
@@ -598,13 +610,13 @@ export const MemberPortalView: React.FC<MemberPortalViewProps> = ({
                       minLength={8}
                       value={newPassword}
                       onChange={(e) => setNewPassword(e.target.value)}
-                      className="w-full px-3 py-2 text-sm border border-[#E3EAE3] rounded-lg"
+                      className="w-full px-3 py-2 text-sm border border-[#E3EAE3] dark:border-emerald-900/60 bg-white dark:bg-[#10241A] text-[#26352D] dark:text-[#ECF5F0] rounded-lg"
                     />
                   </div>
                   <button
                     type="submit"
                     disabled={savingPass}
-                    className="px-5 py-2.5 text-sm font-semibold text-white bg-[#12452F] rounded-lg hover:bg-[#176B45]"
+                    className="px-5 py-2.5 text-sm font-semibold text-white bg-[#12452F] dark:bg-emerald-600 rounded-lg hover:bg-[#176B45] dark:hover:bg-emerald-500"
                   >
                     {savingPass ? 'Menyimpan...' : 'Perbarui Kata Sandi'}
                   </button>
@@ -623,8 +635,8 @@ export const MemberPortalView: React.FC<MemberPortalViewProps> = ({
           aria-labelledby="member-qr-title"
           className="fixed inset-0 z-50 flex items-center justify-center bg-[#12452F]/45 p-4"
         >
-          <div className="bg-white border border-[#E3EAE3] rounded-2xl max-w-sm w-full p-6 text-center shadow-2xl space-y-4">
-            <h2 id="member-qr-title" className="text-base font-bold text-[#26352D]">
+          <div className="bg-white dark:bg-[#0D1E16] border border-[#E3EAE3] dark:border-emerald-900/60 rounded-2xl max-w-sm w-full p-6 text-center shadow-2xl space-y-4">
+            <h2 id="member-qr-title" className="text-base font-bold text-[#26352D] dark:text-[#ECF5F0]">
               QR Verifikasi Resmi
             </h2>
             {qrImageUrl && (
@@ -632,17 +644,17 @@ export const MemberPortalView: React.FC<MemberPortalViewProps> = ({
                 src={qrImageUrl}
                 alt="QR Code Verifikasi"
                 referrerPolicy="no-referrer"
-                className="w-56 h-56 mx-auto border border-[#E3EAE3] rounded-xl p-2"
+                className="w-56 h-56 mx-auto bg-white border border-[#E3EAE3] dark:border-emerald-900/50 rounded-xl p-2"
               />
             )}
-            <p className="text-xs text-[#718078]">
+            <p className="text-xs text-[#718078] dark:text-[#93B0A1]">
               Tunjukkan QR Code ini kepada pengajar atau petugas sekretariat untuk verifikasi keanggotaan instan.
             </p>
             <div className="flex gap-2">
               <button
                 type="button"
                 onClick={() => setQrModalOpen(false)}
-                className="flex-1 py-2 text-xs font-semibold bg-[#FAF9F2] border border-[#E3EAE3] rounded-lg"
+                className="flex-1 py-2 text-xs font-semibold bg-[#FAF9F2] dark:bg-[#13291F] text-[#26352D] dark:text-[#ECF5F0] border border-[#E3EAE3] dark:border-emerald-900/60 rounded-lg"
               >
                 Tutup
               </button>
@@ -652,7 +664,7 @@ export const MemberPortalView: React.FC<MemberPortalViewProps> = ({
                   setQrModalOpen(false);
                   onOpenVerify(card.verificationToken);
                 }}
-                className="flex-1 inline-flex items-center justify-center gap-1 py-2 text-xs font-semibold text-white bg-[#12452F] rounded-lg"
+                className="flex-1 inline-flex items-center justify-center gap-1 py-2 text-xs font-semibold text-white bg-[#12452F] dark:bg-emerald-600 rounded-lg"
               >
                 <ExternalLink className="w-3.5 h-3.5" />
                 Halaman Verifikasi

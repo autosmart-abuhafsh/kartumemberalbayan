@@ -284,8 +284,8 @@ export const CardsView: React.FC<CardsViewProps> = ({
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-[#26352D]">Kartu Identitas Digital</h1>
-          <p className="text-sm text-[#718078] mt-0.5 tabular-nums">
+          <h1 className="text-2xl font-bold text-[#26352D] dark:text-[#ECF5F0]">Kartu Identitas Digital</h1>
+          <p className="text-sm text-[#718078] dark:text-[#93B0A1] mt-0.5 tabular-nums">
             {cards.length} kartu diterbitkan · Standar CR80 (85,60 × 53,98 mm)
           </p>
         </div>
@@ -293,9 +293,9 @@ export const CardsView: React.FC<CardsViewProps> = ({
           <button
             type="button"
             onClick={() => setPrintOpen(true)}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-[#26352D] bg-white border border-[#E3EAE3] rounded-lg hover:bg-[#FAF9F2] whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-[#26352D] dark:text-[#ECF5F0] bg-white dark:bg-[#0D1E16] border border-[#E3EAE3] dark:border-emerald-900/60 rounded-lg hover:bg-[#FAF9F2] dark:hover:bg-[#13291F] whitespace-nowrap"
           >
-            <Printer className="w-4 h-4 text-[#176B45]" />
+            <Printer className="w-4 h-4 text-[#176B45] dark:text-emerald-400" />
             Pusat Cetak A4 ({selectedCardIds.length || filteredCards.length})
           </button>
           {canPerformAction(role, 'issue_cards') && (
@@ -305,7 +305,7 @@ export const CardsView: React.FC<CardsViewProps> = ({
                 setBulkMemberIds(unissuedMembers.map((m) => m.id));
                 setBulkOpen(true);
               }}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-[#12452F] bg-[#E5F2E9] rounded-lg hover:bg-[#d6ebd9] whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-[#12452F] dark:text-emerald-200 bg-[#E5F2E9] dark:bg-emerald-950/70 rounded-lg hover:bg-[#d6ebd9] dark:hover:bg-emerald-900/70 whitespace-nowrap"
             >
               <Layers className="w-4 h-4" />
               Generate Massal
@@ -314,7 +314,7 @@ export const CardsView: React.FC<CardsViewProps> = ({
           <button
             type="button"
             onClick={() => setGenOpen(true)}
-            className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-[#12452F] rounded-lg hover:bg-[#176B45] whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-[#12452F] dark:bg-emerald-600 rounded-lg hover:bg-[#176B45] dark:hover:bg-emerald-500 whitespace-nowrap"
           >
             <CreditCard className="w-4 h-4" />
             Generate Kartu
@@ -323,23 +323,23 @@ export const CardsView: React.FC<CardsViewProps> = ({
       </div>
 
       {/* Filters */}
-      <div className="bg-white border border-[#E3EAE3] rounded-xl p-4 flex flex-col sm:flex-row gap-3">
+      <div className="bg-white/95 dark:bg-[#0D1E16]/90 border border-[#E3EAE3] dark:border-emerald-900/50 rounded-xl p-4 flex flex-col sm:flex-row gap-3">
         <div className="relative flex-1">
-          <Search className="w-4 h-4 text-[#718078] absolute left-3.5 top-1/2 -translate-y-1/2" />
+          <Search className="w-4 h-4 text-[#718078] dark:text-[#93B0A1] absolute left-3.5 top-1/2 -translate-y-1/2" />
           <input
             type="search"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Cari nama pemegang kartu, nomor ID, atau kategori..."
             aria-label="Cari kartu identitas"
-            className="w-full pl-10 pr-3.5 py-2 text-sm border border-[#E3EAE3] rounded-lg"
+            className="w-full pl-10 pr-3.5 py-2 text-sm border border-[#E3EAE3] dark:border-emerald-900/60 bg-white dark:bg-[#10241A] text-[#26352D] dark:text-[#ECF5F0] rounded-lg"
           />
         </div>
         <select
           aria-label="Filter status kartu"
           value={statusFilter}
           onChange={(e) => setStatusFilter(e.target.value)}
-          className="px-3 py-2 text-sm bg-white border border-[#E3EAE3] rounded-lg"
+          className="px-3 py-2 text-sm bg-white dark:bg-[#10241A] text-[#26352D] dark:text-[#ECF5F0] border border-[#E3EAE3] dark:border-emerald-900/60 rounded-lg"
         >
           <option value="Semua">Semua Status Kartu</option>
           {CARD_STATUSES.map((s) => (
@@ -350,12 +350,12 @@ export const CardsView: React.FC<CardsViewProps> = ({
         </select>
       </div>
 
-      {/* Cards List */}
-      <div className="bg-white border border-[#E3EAE3] rounded-xl overflow-hidden">
+      {/* Desktop Cards List */}
+      <div className="hidden md:block bg-white/95 dark:bg-[#0D1E16]/90 border border-[#E3EAE3] dark:border-emerald-900/50 rounded-xl overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>
-              <tr className="border-b border-[#E3EAE3] bg-[#FAF9F2] text-xs font-semibold text-[#718078]">
+              <tr className="border-b border-[#E3EAE3] dark:border-emerald-900/50 bg-[#FAF9F2] dark:bg-[#12261C] text-xs font-semibold text-[#718078] dark:text-[#93B0A1]">
                 <th className="py-3 px-4 w-10">
                   <input
                     type="checkbox"
@@ -374,16 +374,16 @@ export const CardsView: React.FC<CardsViewProps> = ({
                 <th className="py-3 px-4 text-right">Aksi</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#E3EAE3] text-sm">
+            <tbody className="divide-y divide-[#E3EAE3] dark:divide-emerald-900/40 text-sm">
               {filteredCards.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="py-12 text-center text-[#718078]">
+                  <td colSpan={6} className="py-12 text-center text-[#718078] dark:text-[#93B0A1]">
                     Belum ada kartu identitas yang sesuai filter.
                   </td>
                 </tr>
               ) : (
                 filteredCards.map((card) => (
-                  <tr key={card.id} className="hover:bg-[#FAF9F2]/70">
+                  <tr key={card.id} className="hover:bg-[#FAF9F2]/70 dark:hover:bg-[#13291F]/60">
                     <td className="py-3 px-4">
                       <input
                         type="checkbox"
@@ -394,16 +394,16 @@ export const CardsView: React.FC<CardsViewProps> = ({
                       />
                     </td>
                     <td className="py-3 px-4">
-                      <div className="font-semibold text-[#26352D]">{card.snapshot.fullName}</div>
-                      <div className="text-xs text-[#718078] font-mono tabular-nums">
+                      <div className="font-semibold text-[#26352D] dark:text-[#ECF5F0]">{card.snapshot.fullName}</div>
+                      <div className="text-xs text-[#718078] dark:text-[#93B0A1] font-mono tabular-nums">
                         {card.snapshot.memberCode} · {card.snapshot.category}
                       </div>
                     </td>
                     <td className="py-3 px-4 text-xs">
-                      <div className="font-medium text-[#26352D]">{card.templateName}</div>
-                      <div className="text-[#718078] font-mono">Versi v{card.version}</div>
+                      <div className="font-medium text-[#26352D] dark:text-[#ECF5F0]">{card.templateName}</div>
+                      <div className="text-[#718078] dark:text-[#93B0A1] font-mono">Versi v{card.version}</div>
                     </td>
-                    <td className="py-3 px-4 text-xs text-[#718078] tabular-nums whitespace-nowrap">
+                    <td className="py-3 px-4 text-xs text-[#718078] dark:text-[#93B0A1] tabular-nums whitespace-nowrap">
                       <div>Terbit: {formatIndonesianDate(card.issuedAt)}</div>
                       <div>Exp: {formatIndonesianDate(card.expiresAt)}</div>
                     </td>
@@ -413,12 +413,12 @@ export const CardsView: React.FC<CardsViewProps> = ({
                           aria-label={`Ubah status kartu ${card.snapshot.fullName}`}
                           value={card.status}
                           onChange={(e) => handleStatusChange(card, e.target.value as CardStatus)}
-                          className={`px-2.5 py-1.5 text-xs font-semibold rounded-lg border bg-white ${
+                          className={`px-2.5 py-1.5 text-xs font-semibold rounded-lg border bg-white dark:bg-[#10241A] ${
                             card.status === 'Aktif'
-                              ? 'border-[#176B45]/40 text-[#176B45]'
+                              ? 'border-[#176B45]/40 dark:border-emerald-700/60 text-[#176B45] dark:text-emerald-300'
                               : card.status === 'Menunggu Verifikasi' || card.status === 'Draft'
-                              ? 'border-amber-300 text-amber-800'
-                              : 'border-red-300 text-red-700'
+                              ? 'border-amber-300 dark:border-amber-800/70 text-amber-800 dark:text-amber-300'
+                              : 'border-red-300 dark:border-red-800/70 text-red-700 dark:text-red-300'
                           }`}
                         >
                           {CARD_STATUSES.map((s) => (
@@ -428,7 +428,7 @@ export const CardsView: React.FC<CardsViewProps> = ({
                           ))}
                         </select>
                       ) : (
-                        <span className="text-xs font-semibold text-[#26352D]">{card.status}</span>
+                        <span className="text-xs font-semibold text-[#26352D] dark:text-[#ECF5F0]">{card.status}</span>
                       )}
                     </td>
                     <td className="py-3 px-4">
@@ -439,7 +439,7 @@ export const CardsView: React.FC<CardsViewProps> = ({
                             setPreviewCard(card);
                             setPreviewSide('front');
                           }}
-                          className="px-2.5 py-1.5 text-xs font-semibold text-[#12452F] bg-[#E5F2E9] rounded-lg hover:bg-[#d5eadb] whitespace-nowrap"
+                          className="px-2.5 py-1.5 text-xs font-semibold text-[#12452F] dark:text-emerald-200 bg-[#E5F2E9] dark:bg-emerald-950/70 rounded-lg hover:bg-[#d5eadb] dark:hover:bg-emerald-900/70 whitespace-nowrap"
                         >
                           Preview &amp; Unduh
                         </button>
@@ -449,7 +449,7 @@ export const CardsView: React.FC<CardsViewProps> = ({
                             onClick={() => handleSyncCard(card)}
                             title="Sinkronkan dengan data anggota terbaru"
                             aria-label={`Sinkronkan kartu ${card.snapshot.fullName}`}
-                            className="p-1.5 rounded-lg text-[#718078] hover:text-[#176B45] hover:bg-[#E5F2E9]"
+                            className="p-1.5 rounded-lg text-[#718078] dark:text-[#93B0A1] hover:text-[#176B45] dark:hover:text-emerald-300 hover:bg-[#E5F2E9] dark:hover:bg-emerald-950/60"
                           >
                             <RefreshCw className="w-4 h-4" />
                           </button>
@@ -459,7 +459,7 @@ export const CardsView: React.FC<CardsViewProps> = ({
                           onClick={() => openVersionHistory(card)}
                           title="Riwayat versi kartu"
                           aria-label={`Riwayat versi ${card.snapshot.fullName}`}
-                          className="p-1.5 rounded-lg text-[#718078] hover:text-[#12452F] hover:bg-[#FAF9F2]"
+                          className="p-1.5 rounded-lg text-[#718078] dark:text-[#93B0A1] hover:text-[#12452F] dark:hover:text-emerald-300 hover:bg-[#FAF9F2] dark:hover:bg-[#13291F]"
                         >
                           <History className="w-4 h-4" />
                         </button>
@@ -468,7 +468,7 @@ export const CardsView: React.FC<CardsViewProps> = ({
                           onClick={() => onOpenVerify(card.verificationToken)}
                           title="Buka halaman verifikasi QR"
                           aria-label={`Verifikasi QR ${card.snapshot.fullName}`}
-                          className="p-1.5 rounded-lg text-[#176B45] hover:bg-[#E5F2E9]"
+                          className="p-1.5 rounded-lg text-[#176B45] dark:text-emerald-400 hover:bg-[#E5F2E9] dark:hover:bg-emerald-950/60"
                         >
                           <ExternalLink className="w-4 h-4" />
                         </button>
@@ -482,6 +482,71 @@ export const CardsView: React.FC<CardsViewProps> = ({
         </div>
       </div>
 
+      {/* Mobile Cards List */}
+      <div className="md:hidden space-y-3">
+        {filteredCards.length === 0 ? (
+          <div className="bg-white/95 dark:bg-[#0D1E16]/90 border border-[#E3EAE3] dark:border-emerald-900/50 rounded-xl p-8 text-center text-sm text-[#718078] dark:text-[#93B0A1]">
+            Belum ada kartu identitas yang sesuai filter.
+          </div>
+        ) : (
+          filteredCards.map((card) => (
+            <div key={card.id} className="bg-white/95 dark:bg-[#0D1E16]/90 border border-[#E3EAE3] dark:border-emerald-900/50 rounded-xl p-4 space-y-3">
+              <div className="flex items-start justify-between gap-2">
+                <div className="flex items-start gap-2.5 min-w-0">
+                  <input
+                    type="checkbox"
+                    aria-label={`Pilih kartu ${card.snapshot.fullName}`}
+                    checked={selectedCardIds.includes(card.id)}
+                    onChange={() => toggleSelectCard(card.id)}
+                    className="mt-1 accent-[#176B45]"
+                  />
+                  <div className="min-w-0">
+                    <div className="text-sm font-bold text-[#26352D] dark:text-[#ECF5F0] truncate">
+                      {card.snapshot.fullName}
+                    </div>
+                    <div className="text-xs font-mono text-[#12452F] dark:text-emerald-300">
+                      {card.snapshot.memberCode} · {card.snapshot.category}
+                    </div>
+                    <div className="text-xs text-[#718078] dark:text-[#93B0A1] mt-0.5">
+                      {card.templateName} (v{card.version})
+                    </div>
+                  </div>
+                </div>
+                <span
+                  className={`text-[11px] font-semibold shrink-0 px-2 py-0.5 rounded ${
+                    card.status === 'Aktif'
+                      ? 'bg-[#E5F2E9] dark:bg-emerald-950/70 text-[#176B45] dark:text-emerald-300'
+                      : 'bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300'
+                  }`}
+                >
+                  {card.status}
+                </span>
+              </div>
+              <div className="flex items-center gap-2 pt-2 border-t border-[#E3EAE3] dark:border-emerald-900/40">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPreviewCard(card);
+                    setPreviewSide('front');
+                  }}
+                  className="flex-1 py-2 text-xs font-semibold text-white bg-[#12452F] dark:bg-emerald-600 rounded-lg"
+                >
+                  Preview &amp; Unduh
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onOpenVerify(card.verificationToken)}
+                  aria-label={`Verifikasi QR ${card.snapshot.fullName}`}
+                  className="px-3 py-2 text-xs font-semibold bg-[#FAF9F2] dark:bg-[#13291F] text-[#26352D] dark:text-[#ECF5F0] border border-[#E3EAE3] dark:border-emerald-900/60 rounded-lg"
+                >
+                  Cek QR
+                </button>
+              </div>
+            </div>
+          ))
+        )}
+      </div>
+
       {/* Generate Card Modal */}
       {genOpen && (
         <div
@@ -490,13 +555,13 @@ export const CardsView: React.FC<CardsViewProps> = ({
           aria-labelledby="gen-card-title"
           className="fixed inset-0 z-50 flex items-center justify-center bg-[#12452F]/40 backdrop-blur-[2px] p-4"
         >
-          <div className="bg-white border border-[#E3EAE3] rounded-2xl max-w-4xl w-full max-h-[92vh] overflow-y-auto p-6 shadow-2xl">
-            <div className="flex items-center justify-between pb-4 border-b border-[#E3EAE3]">
+          <div className="bg-white dark:bg-[#0D1E16] border border-[#E3EAE3] dark:border-emerald-900/60 rounded-2xl max-w-4xl w-full max-h-[92vh] overflow-y-auto p-6 shadow-2xl">
+            <div className="flex items-center justify-between pb-4 border-b border-[#E3EAE3] dark:border-emerald-900/50">
               <div>
-                <h2 id="gen-card-title" className="text-lg font-bold text-[#26352D]">
+                <h2 id="gen-card-title" className="text-lg font-bold text-[#26352D] dark:text-[#ECF5F0]">
                   Generate Kartu Identitas Otomatis
                 </h2>
-                <p className="text-xs text-[#718078] mt-0.5">
+                <p className="text-xs text-[#718078] dark:text-[#93B0A1] mt-0.5">
                   Data anggota, foto, dan QR Code verifikasi unik diisi otomatis dari database.
                 </p>
               </div>
@@ -504,7 +569,7 @@ export const CardsView: React.FC<CardsViewProps> = ({
                 type="button"
                 onClick={() => setGenOpen(false)}
                 aria-label="Tutup dialog generate kartu"
-                className="p-1.5 text-[#718078]"
+                className="p-1.5 text-[#718078] dark:text-[#93B0A1]"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -513,14 +578,14 @@ export const CardsView: React.FC<CardsViewProps> = ({
             <div className="mt-5 grid grid-cols-1 lg:grid-cols-12 gap-6">
               <div className="lg:col-span-5 space-y-4">
                 <div>
-                  <label htmlFor="gen-member" className="block text-xs font-semibold text-[#26352D] mb-1">
+                  <label htmlFor="gen-member" className="block text-xs font-semibold text-[#26352D] dark:text-[#ECF5F0] mb-1">
                     Pilih Anggota
                   </label>
                   <select
                     id="gen-member"
                     value={genMemberId}
                     onChange={(e) => setGenMemberId(e.target.value)}
-                    className="w-full px-3 py-2 text-sm border border-[#E3EAE3] rounded-lg bg-white"
+                    className="w-full px-3 py-2 text-sm border border-[#E3EAE3] dark:border-emerald-900/60 rounded-lg bg-white dark:bg-[#10241A] text-[#26352D] dark:text-[#ECF5F0]"
                   >
                     {members.map((m) => (
                       <option key={m.id} value={m.id}>
@@ -531,14 +596,14 @@ export const CardsView: React.FC<CardsViewProps> = ({
                 </div>
 
                 <div>
-                  <label htmlFor="gen-tpl" className="block text-xs font-semibold text-[#26352D] mb-1">
+                  <label htmlFor="gen-tpl" className="block text-xs font-semibold text-[#26352D] dark:text-[#ECF5F0] mb-1">
                     Pilih Template Desain
                   </label>
                   <select
                     id="gen-tpl"
                     value={genTemplateId}
                     onChange={(e) => setGenTemplateId(e.target.value)}
-                    className="w-full px-3 py-2 text-sm border border-[#E3EAE3] rounded-lg bg-white"
+                    className="w-full px-3 py-2 text-sm border border-[#E3EAE3] dark:border-emerald-900/60 rounded-lg bg-white dark:bg-[#10241A] text-[#26352D] dark:text-[#ECF5F0]"
                   >
                     {templates.map((t) => (
                       <option key={t.id} value={t.id}>
@@ -549,14 +614,14 @@ export const CardsView: React.FC<CardsViewProps> = ({
                 </div>
 
                 <div>
-                  <label htmlFor="gen-status" className="block text-xs font-semibold text-[#26352D] mb-1">
+                  <label htmlFor="gen-status" className="block text-xs font-semibold text-[#26352D] dark:text-[#ECF5F0] mb-1">
                     Status Penerbitan
                   </label>
                   <select
                     id="gen-status"
                     value={genStatus}
                     onChange={(e) => setGenStatus(e.target.value as CardStatus)}
-                    className="w-full px-3 py-2 text-sm border border-[#E3EAE3] rounded-lg bg-white"
+                    className="w-full px-3 py-2 text-sm border border-[#E3EAE3] dark:border-emerald-900/60 rounded-lg bg-white dark:bg-[#10241A] text-[#26352D] dark:text-[#ECF5F0]"
                   >
                     {canPerformAction(role, 'issue_cards') && (
                       <option value="Aktif">Setujui &amp; Terbitkan Aktif</option>
@@ -566,8 +631,8 @@ export const CardsView: React.FC<CardsViewProps> = ({
                   </select>
                 </div>
 
-                <div className="p-3.5 rounded-xl bg-[#FAF9F2] border border-[#E3EAE3] text-xs text-[#718078] space-y-1">
-                  <div className="font-semibold text-[#26352D]">Keamanan &amp; Versi Kartu</div>
+                <div className="p-3.5 rounded-xl bg-[#FAF9F2] dark:bg-[#10241A] border border-[#E3EAE3] dark:border-emerald-900/50 text-xs text-[#718078] dark:text-[#93B0A1] space-y-1">
+                  <div className="font-semibold text-[#26352D] dark:text-[#ECF5F0]">Keamanan &amp; Versi Kartu</div>
                   <p>
                     Token QR acak 128-bit dibuat otomatis di server. Jika anggota sudah memiliki kartu, sistem
                     menyimpan versi baru tanpa menghapus riwayat versi sebelumnya.
@@ -575,13 +640,15 @@ export const CardsView: React.FC<CardsViewProps> = ({
                 </div>
               </div>
 
-              <div className="lg:col-span-7 bg-[#FAF9F2] border border-[#E3EAE3] rounded-xl p-4 flex flex-col items-center">
+              <div className="lg:col-span-7 bg-[#FAF9F2] dark:bg-[#10241A] border border-[#E3EAE3] dark:border-emerald-900/50 rounded-xl p-4 flex flex-col items-center">
                 <div className="flex items-center gap-2 mb-4">
                   <button
                     type="button"
                     onClick={() => setGenSide('front')}
                     className={`px-3 py-1.5 text-xs font-semibold rounded-lg ${
-                      genSide === 'front' ? 'bg-[#12452F] text-white' : 'bg-white border border-[#E3EAE3]'
+                      genSide === 'front'
+                        ? 'bg-[#12452F] dark:bg-emerald-600 text-white'
+                        : 'bg-white dark:bg-[#0D1E16] text-[#26352D] dark:text-[#ECF5F0] border border-[#E3EAE3] dark:border-emerald-900/60'
                     }`}
                   >
                     Sisi Depan
@@ -590,7 +657,9 @@ export const CardsView: React.FC<CardsViewProps> = ({
                     type="button"
                     onClick={() => setGenSide('back')}
                     className={`px-3 py-1.5 text-xs font-semibold rounded-lg ${
-                      genSide === 'back' ? 'bg-[#12452F] text-white' : 'bg-white border border-[#E3EAE3]'
+                      genSide === 'back'
+                        ? 'bg-[#12452F] dark:bg-emerald-600 text-white'
+                        : 'bg-white dark:bg-[#0D1E16] text-[#26352D] dark:text-[#ECF5F0] border border-[#E3EAE3] dark:border-emerald-900/60'
                     }`}
                   >
                     Sisi Belakang
@@ -598,23 +667,25 @@ export const CardsView: React.FC<CardsViewProps> = ({
                 </div>
 
                 {genTemplateObj && (
-                  <CardCanvas
-                    template={genTemplateObj}
-                    side={genSide}
-                    member={genMemberObj}
-                    card={null}
-                    settings={settings}
-                    widthPx={genTemplateObj.orientation === 'portrait' ? 280 : 440}
-                  />
+                  <div className="w-full overflow-x-auto flex justify-center">
+                    <CardCanvas
+                      template={genTemplateObj}
+                      side={genSide}
+                      member={genMemberObj}
+                      card={null}
+                      settings={settings}
+                      widthPx={genTemplateObj.orientation === 'portrait' ? 280 : 440}
+                    />
+                  </div>
                 )}
               </div>
             </div>
 
-            <div className="mt-6 pt-4 border-t border-[#E3EAE3] flex justify-end gap-3">
+            <div className="mt-6 pt-4 border-t border-[#E3EAE3] dark:border-emerald-900/50 flex justify-end gap-3">
               <button
                 type="button"
                 onClick={() => setGenOpen(false)}
-                className="px-4 py-2 text-sm bg-[#FAF9F2] border border-[#E3EAE3] rounded-lg"
+                className="px-4 py-2 text-sm bg-[#FAF9F2] dark:bg-[#13291F] text-[#26352D] dark:text-[#ECF5F0] border border-[#E3EAE3] dark:border-emerald-900/60 rounded-lg"
               >
                 Batal
               </button>
@@ -622,7 +693,7 @@ export const CardsView: React.FC<CardsViewProps> = ({
                 type="button"
                 disabled={generating || !genMemberId}
                 onClick={handleGenerateSingle}
-                className="px-5 py-2 text-sm font-semibold text-white bg-[#12452F] rounded-lg hover:bg-[#176B45] disabled:opacity-50"
+                className="px-5 py-2 text-sm font-semibold text-white bg-[#12452F] dark:bg-emerald-600 rounded-lg hover:bg-[#176B45] dark:hover:bg-emerald-500 disabled:opacity-50"
               >
                 {generating ? 'Menerbitkan...' : 'Setujui & Terbitkan Kartu'}
               </button>
@@ -639,22 +710,22 @@ export const CardsView: React.FC<CardsViewProps> = ({
           aria-labelledby="bulk-gen-title"
           className="fixed inset-0 z-50 flex items-center justify-center bg-[#12452F]/40 backdrop-blur-[2px] p-4"
         >
-          <div className="bg-white border border-[#E3EAE3] rounded-2xl max-w-xl w-full p-6 shadow-2xl space-y-4">
-            <div className="flex items-center justify-between pb-3 border-b border-[#E3EAE3]">
-              <h2 id="bulk-gen-title" className="text-base font-bold text-[#26352D]">
+          <div className="bg-white dark:bg-[#0D1E16] border border-[#E3EAE3] dark:border-emerald-900/60 rounded-2xl max-w-xl w-full p-6 shadow-2xl space-y-4">
+            <div className="flex items-center justify-between pb-3 border-b border-[#E3EAE3] dark:border-emerald-900/50">
+              <h2 id="bulk-gen-title" className="text-base font-bold text-[#26352D] dark:text-[#ECF5F0]">
                 Generate Kartu Massal
               </h2>
               <button type="button" onClick={() => setBulkOpen(false)} aria-label="Tutup dialog massal">
-                <X className="w-5 h-5 text-[#718078]" />
+                <X className="w-5 h-5 text-[#718078] dark:text-[#93B0A1]" />
               </button>
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-[#26352D] mb-1">Template Kartu</label>
+              <label className="block text-xs font-semibold text-[#26352D] dark:text-[#ECF5F0] mb-1">Template Kartu</label>
               <select
                 value={bulkTemplateId}
                 onChange={(e) => setBulkTemplateId(e.target.value)}
-                className="w-full px-3 py-2 text-sm border border-[#E3EAE3] rounded-lg bg-white"
+                className="w-full px-3 py-2 text-sm border border-[#E3EAE3] dark:border-emerald-900/60 rounded-lg bg-white dark:bg-[#10241A] text-[#26352D] dark:text-[#ECF5F0]"
               >
                 {templates.map((t) => (
                   <option key={t.id} value={t.id}>
@@ -666,7 +737,7 @@ export const CardsView: React.FC<CardsViewProps> = ({
 
             <div>
               <div className="flex items-center justify-between mb-2 text-xs">
-                <span className="font-semibold text-[#26352D]">
+                <span className="font-semibold text-[#26352D] dark:text-[#ECF5F0]">
                   Pilih Anggota ({bulkMemberIds.length} terpilih)
                 </span>
                 <button
@@ -676,16 +747,16 @@ export const CardsView: React.FC<CardsViewProps> = ({
                       bulkMemberIds.length === members.length ? [] : members.map((m) => m.id)
                     )
                   }
-                  className="text-[#176B45] font-semibold hover:underline"
+                  className="text-[#176B45] dark:text-emerald-400 font-semibold hover:underline"
                 >
                   {bulkMemberIds.length === members.length ? 'Batalkan semua' : 'Pilih semua'}
                 </button>
               </div>
-              <div className="max-h-56 overflow-y-auto border border-[#E3EAE3] rounded-xl divide-y divide-[#E3EAE3]">
+              <div className="max-h-56 overflow-y-auto border border-[#E3EAE3] dark:border-emerald-900/50 rounded-xl divide-y divide-[#E3EAE3] dark:divide-emerald-900/40">
                 {members.map((m) => (
                   <label
                     key={m.id}
-                    className="flex items-center gap-3 px-3 py-2 text-xs cursor-pointer hover:bg-[#FAF9F2]"
+                    className="flex items-center gap-3 px-3 py-2 text-xs cursor-pointer hover:bg-[#FAF9F2] dark:hover:bg-[#13291F]"
                   >
                     <input
                       type="checkbox"
@@ -697,8 +768,8 @@ export const CardsView: React.FC<CardsViewProps> = ({
                       }
                       className="accent-[#176B45]"
                     />
-                    <span className="font-medium text-[#26352D] flex-1">{m.fullName}</span>
-                    <span className="font-mono text-[#718078]">{m.memberCode}</span>
+                    <span className="font-medium text-[#26352D] dark:text-[#ECF5F0] flex-1">{m.fullName}</span>
+                    <span className="font-mono text-[#718078] dark:text-[#93B0A1]">{m.memberCode}</span>
                   </label>
                 ))}
               </div>
@@ -708,7 +779,7 @@ export const CardsView: React.FC<CardsViewProps> = ({
               <button
                 type="button"
                 onClick={() => setBulkOpen(false)}
-                className="px-4 py-2 text-sm bg-[#FAF9F2] border border-[#E3EAE3] rounded-lg"
+                className="px-4 py-2 text-sm bg-[#FAF9F2] dark:bg-[#13291F] text-[#26352D] dark:text-[#ECF5F0] border border-[#E3EAE3] dark:border-emerald-900/60 rounded-lg"
               >
                 Batal
               </button>
@@ -716,7 +787,7 @@ export const CardsView: React.FC<CardsViewProps> = ({
                 type="button"
                 disabled={bulkBusy || bulkMemberIds.length === 0}
                 onClick={handleBulkGenerate}
-                className="px-4 py-2 text-sm font-semibold text-white bg-[#12452F] rounded-lg hover:bg-[#176B45] disabled:opacity-40"
+                className="px-4 py-2 text-sm font-semibold text-white bg-[#12452F] dark:bg-emerald-600 rounded-lg hover:bg-[#176B45] dark:hover:bg-emerald-500 disabled:opacity-40"
               >
                 {bulkBusy ? 'Memproses...' : `Generate ${bulkMemberIds.length} Kartu`}
               </button>
@@ -733,13 +804,13 @@ export const CardsView: React.FC<CardsViewProps> = ({
           aria-labelledby="preview-card-title"
           className="fixed inset-0 z-50 flex items-center justify-center bg-[#12452F]/45 backdrop-blur-[2px] p-4"
         >
-          <div className="bg-white border border-[#E3EAE3] rounded-2xl max-w-3xl w-full max-h-[92vh] overflow-y-auto p-6 shadow-2xl">
-            <div className="flex items-center justify-between pb-4 border-b border-[#E3EAE3]">
+          <div className="bg-white dark:bg-[#0D1E16] border border-[#E3EAE3] dark:border-emerald-900/60 rounded-2xl max-w-3xl w-full max-h-[92vh] overflow-y-auto p-6 shadow-2xl">
+            <div className="flex items-center justify-between pb-4 border-b border-[#E3EAE3] dark:border-emerald-900/50">
               <div>
-                <h2 id="preview-card-title" className="text-lg font-bold text-[#26352D]">
+                <h2 id="preview-card-title" className="text-lg font-bold text-[#26352D] dark:text-[#ECF5F0]">
                   Kartu Digital — {previewCard.snapshot.fullName}
                 </h2>
-                <p className="text-xs text-[#718078] font-mono">
+                <p className="text-xs text-[#718078] dark:text-[#93B0A1] font-mono">
                   {previewCard.snapshot.memberCode} · Status: {previewCard.status} · v{previewCard.version}
                 </p>
               </div>
@@ -747,19 +818,21 @@ export const CardsView: React.FC<CardsViewProps> = ({
                 type="button"
                 onClick={() => setPreviewCard(null)}
                 aria-label="Tutup preview kartu"
-                className="p-1.5 text-[#718078]"
+                className="p-1.5 text-[#718078] dark:text-[#93B0A1]"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            <div className="mt-5 flex flex-col items-center bg-[#FAF9F2] border border-[#E3EAE3] rounded-xl p-5">
+            <div className="mt-5 flex flex-col items-center bg-[#FAF9F2] dark:bg-[#10241A] border border-[#E3EAE3] dark:border-emerald-900/50 rounded-xl p-5">
               <div className="flex items-center gap-2 mb-4">
                 <button
                   type="button"
                   onClick={() => setPreviewSide('front')}
                   className={`px-3.5 py-1.5 text-xs font-semibold rounded-lg ${
-                    previewSide === 'front' ? 'bg-[#12452F] text-white' : 'bg-white border border-[#E3EAE3]'
+                    previewSide === 'front'
+                      ? 'bg-[#12452F] dark:bg-emerald-600 text-white'
+                      : 'bg-white dark:bg-[#0D1E16] text-[#26352D] dark:text-[#ECF5F0] border border-[#E3EAE3] dark:border-emerald-900/60'
                   }`}
                 >
                   Sisi Depan
@@ -768,7 +841,9 @@ export const CardsView: React.FC<CardsViewProps> = ({
                   type="button"
                   onClick={() => setPreviewSide('back')}
                   className={`px-3.5 py-1.5 text-xs font-semibold rounded-lg ${
-                    previewSide === 'back' ? 'bg-[#12452F] text-white' : 'bg-white border border-[#E3EAE3]'
+                    previewSide === 'back'
+                      ? 'bg-[#12452F] dark:bg-emerald-600 text-white'
+                      : 'bg-white dark:bg-[#0D1E16] text-[#26352D] dark:text-[#ECF5F0] border border-[#E3EAE3] dark:border-emerald-900/60'
                   }`}
                 >
                   Sisi Belakang
@@ -789,9 +864,9 @@ export const CardsView: React.FC<CardsViewProps> = ({
               )}
 
               {/* Verification URL bar */}
-              <div className="mt-5 w-full flex flex-col sm:flex-row items-center gap-2 bg-white border border-[#E3EAE3] rounded-lg px-3 py-2 text-xs">
-                <span className="text-[#718078] shrink-0">URL Verifikasi QR:</span>
-                <code className="font-mono text-[#12452F] truncate flex-1">
+              <div className="mt-5 w-full flex flex-col sm:flex-row items-center gap-2 bg-white dark:bg-[#0D1E16] border border-[#E3EAE3] dark:border-emerald-900/50 rounded-lg px-3 py-2 text-xs">
+                <span className="text-[#718078] dark:text-[#93B0A1] shrink-0">URL Verifikasi QR:</span>
+                <code className="font-mono text-[#12452F] dark:text-emerald-300 truncate flex-1 max-w-full">
                   {buildVerificationUrl(previewCard.verificationToken)}
                 </code>
                 <div className="flex items-center gap-1.5 shrink-0">
@@ -801,7 +876,7 @@ export const CardsView: React.FC<CardsViewProps> = ({
                       navigator.clipboard?.writeText(buildVerificationUrl(previewCard.verificationToken));
                       onNotify('info', 'Tautan verifikasi QR disalin ke clipboard.');
                     }}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-[#FAF9F2] border border-[#E3EAE3] font-semibold text-[#26352D]"
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-[#FAF9F2] dark:bg-[#13291F] border border-[#E3EAE3] dark:border-emerald-900/60 font-semibold text-[#26352D] dark:text-[#ECF5F0]"
                   >
                     <Copy className="w-3 h-3" />
                     Salin
@@ -813,7 +888,7 @@ export const CardsView: React.FC<CardsViewProps> = ({
                       setPreviewCard(null);
                       onOpenVerify(tok);
                     }}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-[#12452F] text-white font-semibold"
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-[#12452F] dark:bg-emerald-600 text-white font-semibold"
                   >
                     <ExternalLink className="w-3 h-3" />
                     Uji Verifikasi
@@ -827,7 +902,7 @@ export const CardsView: React.FC<CardsViewProps> = ({
                 type="button"
                 disabled={exporting}
                 onClick={() => handleDownloadPng(previewCard, 'front')}
-                className="inline-flex items-center justify-center gap-1.5 py-2.5 px-3 text-xs font-semibold bg-[#FAF9F2] border border-[#E3EAE3] rounded-lg hover:border-[#176B45]"
+                className="inline-flex items-center justify-center gap-1.5 py-2.5 px-3 text-xs font-semibold bg-[#FAF9F2] dark:bg-[#13291F] text-[#26352D] dark:text-[#ECF5F0] border border-[#E3EAE3] dark:border-emerald-900/60 rounded-lg hover:border-[#176B45]"
               >
                 <Download className="w-3.5 h-3.5" />
                 PNG Depan
@@ -836,7 +911,7 @@ export const CardsView: React.FC<CardsViewProps> = ({
                 type="button"
                 disabled={exporting}
                 onClick={() => handleDownloadPng(previewCard, 'back')}
-                className="inline-flex items-center justify-center gap-1.5 py-2.5 px-3 text-xs font-semibold bg-[#FAF9F2] border border-[#E3EAE3] rounded-lg hover:border-[#176B45]"
+                className="inline-flex items-center justify-center gap-1.5 py-2.5 px-3 text-xs font-semibold bg-[#FAF9F2] dark:bg-[#13291F] text-[#26352D] dark:text-[#ECF5F0] border border-[#E3EAE3] dark:border-emerald-900/60 rounded-lg hover:border-[#176B45]"
               >
                 <Download className="w-3.5 h-3.5" />
                 PNG Belakang
@@ -845,7 +920,7 @@ export const CardsView: React.FC<CardsViewProps> = ({
                 type="button"
                 disabled={exporting}
                 onClick={() => handleDownloadPng(previewCard, 'both')}
-                className="inline-flex items-center justify-center gap-1.5 py-2.5 px-3 text-xs font-semibold text-[#12452F] bg-[#E5F2E9] rounded-lg hover:bg-[#d5eadb]"
+                className="inline-flex items-center justify-center gap-1.5 py-2.5 px-3 text-xs font-semibold text-[#12452F] dark:text-emerald-200 bg-[#E5F2E9] dark:bg-emerald-950/70 rounded-lg hover:bg-[#d5eadb] dark:hover:bg-emerald-900/70"
               >
                 <Download className="w-3.5 h-3.5" />
                 PNG 2 Sisi
@@ -854,7 +929,7 @@ export const CardsView: React.FC<CardsViewProps> = ({
                 type="button"
                 disabled={exporting}
                 onClick={() => handleDownloadPdf(previewCard, 'both')}
-                className="inline-flex items-center justify-center gap-1.5 py-2.5 px-3 text-xs font-semibold text-white bg-[#12452F] rounded-lg hover:bg-[#176B45]"
+                className="inline-flex items-center justify-center gap-1.5 py-2.5 px-3 text-xs font-semibold text-white bg-[#12452F] dark:bg-emerald-600 rounded-lg hover:bg-[#176B45] dark:hover:bg-emerald-500"
               >
                 <Printer className="w-3.5 h-3.5" />
                 PDF CR80 (2 Sisi)
@@ -872,29 +947,29 @@ export const CardsView: React.FC<CardsViewProps> = ({
           aria-labelledby="history-card-title"
           className="fixed inset-0 z-50 flex items-center justify-center bg-[#12452F]/40 backdrop-blur-[2px] p-4"
         >
-          <div className="bg-white border border-[#E3EAE3] rounded-2xl max-w-lg w-full p-6 shadow-2xl">
-            <div className="flex items-center justify-between pb-3 border-b border-[#E3EAE3]">
-              <h2 id="history-card-title" className="text-base font-bold text-[#26352D]">
+          <div className="bg-white dark:bg-[#0D1E16] border border-[#E3EAE3] dark:border-emerald-900/60 rounded-2xl max-w-lg w-full p-6 shadow-2xl">
+            <div className="flex items-center justify-between pb-3 border-b border-[#E3EAE3] dark:border-emerald-900/50">
+              <h2 id="history-card-title" className="text-base font-bold text-[#26352D] dark:text-[#ECF5F0]">
                 Riwayat Versi Kartu — {historyCard.snapshot.fullName}
               </h2>
               <button type="button" onClick={() => setHistoryCard(null)} aria-label="Tutup riwayat versi">
-                <X className="w-5 h-5 text-[#718078]" />
+                <X className="w-5 h-5 text-[#718078] dark:text-[#93B0A1]" />
               </button>
             </div>
-            <div className="mt-4 max-h-80 overflow-y-auto divide-y divide-[#E3EAE3]">
+            <div className="mt-4 max-h-80 overflow-y-auto divide-y divide-[#E3EAE3] dark:divide-emerald-900/40">
               {versions.length === 0 ? (
-                <div className="py-8 text-center text-xs text-[#718078]">Belum ada catatan versi.</div>
+                <div className="py-8 text-center text-xs text-[#718078] dark:text-[#93B0A1]">Belum ada catatan versi.</div>
               ) : (
                 versions.map((v) => (
                   <div key={v.id} className="py-3 text-xs">
                     <div className="flex items-center justify-between">
-                      <span className="font-mono font-bold text-[#12452F]">
+                      <span className="font-mono font-bold text-[#12452F] dark:text-emerald-300">
                         Versi v{v.version} · {v.status}
                       </span>
-                      <span className="text-[#718078] tabular-nums">{formatIndonesianDate(v.createdAt)}</span>
+                      <span className="text-[#718078] dark:text-[#93B0A1] tabular-nums">{formatIndonesianDate(v.createdAt)}</span>
                     </div>
-                    <p className="text-[#26352D] mt-1">{v.changeNote}</p>
-                    <div className="text-[11px] text-[#718078] mt-0.5">Oleh: {v.createdBy}</div>
+                    <p className="text-[#26352D] dark:text-[#ECF5F0] mt-1">{v.changeNote}</p>
+                    <div className="text-[11px] text-[#718078] dark:text-[#93B0A1] mt-0.5">Oleh: {v.createdBy}</div>
                   </div>
                 ))
               )}
@@ -911,56 +986,56 @@ export const CardsView: React.FC<CardsViewProps> = ({
           aria-labelledby="print-center-title"
           className="fixed inset-0 z-50 flex items-center justify-center bg-[#12452F]/40 backdrop-blur-[2px] p-4"
         >
-          <div className="bg-white border border-[#E3EAE3] rounded-2xl max-w-2xl w-full p-6 shadow-2xl space-y-5">
-            <div className="flex items-center justify-between pb-3 border-b border-[#E3EAE3]">
+          <div className="bg-white dark:bg-[#0D1E16] border border-[#E3EAE3] dark:border-emerald-900/60 rounded-2xl max-w-2xl w-full p-6 shadow-2xl space-y-5">
+            <div className="flex items-center justify-between pb-3 border-b border-[#E3EAE3] dark:border-emerald-900/50">
               <div>
-                <h2 id="print-center-title" className="text-lg font-bold text-[#26352D]">
+                <h2 id="print-center-title" className="text-lg font-bold text-[#26352D] dark:text-[#ECF5F0]">
                   Pusat Cetak Lembar A4 &amp; CR80
                 </h2>
-                <p className="text-xs text-[#718078] mt-0.5">
+                <p className="text-xs text-[#718078] dark:text-[#93B0A1] mt-0.5">
                   Tata letak cetak presisi milimeter dengan garis potong otomatis untuk printer PVC / A4.
                 </p>
               </div>
               <button type="button" onClick={() => setPrintOpen(false)} aria-label="Tutup pusat cetak">
-                <X className="w-5 h-5 text-[#718078]" />
+                <X className="w-5 h-5 text-[#718078] dark:text-[#93B0A1]" />
               </button>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <div>
-                <label className="block text-xs font-semibold text-[#26352D] mb-1">Margin A4 (mm)</label>
+                <label className="block text-xs font-semibold text-[#26352D] dark:text-[#ECF5F0] mb-1">Margin A4 (mm)</label>
                 <input
                   type="number"
                   min={5}
                   max={30}
                   value={printMarginMm}
                   onChange={(e) => setPrintMarginMm(Number(e.target.value) || 12)}
-                  className="w-full px-3 py-2 text-sm font-mono border border-[#E3EAE3] rounded-lg"
+                  className="w-full px-3 py-2 text-sm font-mono border border-[#E3EAE3] dark:border-emerald-900/60 bg-white dark:bg-[#10241A] text-[#26352D] dark:text-[#ECF5F0] rounded-lg"
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-[#26352D] mb-1">Lebar Kartu (mm)</label>
+                <label className="block text-xs font-semibold text-[#26352D] dark:text-[#ECF5F0] mb-1">Lebar Kartu (mm)</label>
                 <input
                   type="number"
                   step="0.01"
                   value={printWidthMm}
                   onChange={(e) => setPrintWidthMm(Number(e.target.value) || CR80_WIDTH_MM)}
-                  className="w-full px-3 py-2 text-sm font-mono border border-[#E3EAE3] rounded-lg"
+                  className="w-full px-3 py-2 text-sm font-mono border border-[#E3EAE3] dark:border-emerald-900/60 bg-white dark:bg-[#10241A] text-[#26352D] dark:text-[#ECF5F0] rounded-lg"
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-[#26352D] mb-1">Tinggi Kartu (mm)</label>
+                <label className="block text-xs font-semibold text-[#26352D] dark:text-[#ECF5F0] mb-1">Tinggi Kartu (mm)</label>
                 <input
                   type="number"
                   step="0.01"
                   value={printHeightMm}
                   onChange={(e) => setPrintHeightMm(Number(e.target.value) || CR80_HEIGHT_MM)}
-                  className="w-full px-3 py-2 text-sm font-mono border border-[#E3EAE3] rounded-lg"
+                  className="w-full px-3 py-2 text-sm font-mono border border-[#E3EAE3] dark:border-emerald-900/60 bg-white dark:bg-[#10241A] text-[#26352D] dark:text-[#ECF5F0] rounded-lg"
                 />
               </div>
             </div>
 
-            <label className="flex items-center gap-2.5 text-sm text-[#26352D] cursor-pointer">
+            <label className="flex items-center gap-2.5 text-sm text-[#26352D] dark:text-[#ECF5F0] cursor-pointer">
               <input
                 type="checkbox"
                 checked={printIncludeBack}
@@ -970,16 +1045,16 @@ export const CardsView: React.FC<CardsViewProps> = ({
               Sertakan halaman sisi belakang (otomatis di-mirror untuk cetak bolak-balik / duplex)
             </label>
 
-            <div className="bg-[#FAF9F2] border border-[#E3EAE3] rounded-xl p-4 text-xs text-[#718078] space-y-1.5">
-              <div className="flex items-center gap-2 font-semibold text-[#26352D]">
-                <CheckSquare className="w-4 h-4 text-[#176B45]" />
+            <div className="bg-[#FAF9F2] dark:bg-[#10241A] border border-[#E3EAE3] dark:border-emerald-900/50 rounded-xl p-4 text-xs text-[#718078] dark:text-[#93B0A1] space-y-1.5">
+              <div className="flex items-center gap-2 font-semibold text-[#26352D] dark:text-[#ECF5F0]">
+                <CheckSquare className="w-4 h-4 text-[#176B45] dark:text-emerald-400" />
                 {selectedCardIds.length > 0
                   ? `${selectedCardIds.length} kartu terpilih siap dicetak`
                   : `${Math.min(filteredCards.length, 8)} kartu pertama dari daftar akan dicetak (centang kartu di tabel untuk memilih spesifik)`}
               </div>
               <p>
                 Ukuran CR80 resmi: 85,60 × 53,98 mm pada resolusi 300 DPI. Pastikan opsi skala printer disetel ke{' '}
-                <strong>100% / Actual Size</strong>.
+                <strong className="text-[#26352D] dark:text-[#ECF5F0]">100% / Actual Size</strong>.
               </p>
             </div>
 
@@ -987,7 +1062,7 @@ export const CardsView: React.FC<CardsViewProps> = ({
               <button
                 type="button"
                 onClick={() => setPrintOpen(false)}
-                className="px-4 py-2 text-sm bg-[#FAF9F2] border border-[#E3EAE3] rounded-lg"
+                className="px-4 py-2 text-sm bg-[#FAF9F2] dark:bg-[#13291F] text-[#26352D] dark:text-[#ECF5F0] border border-[#E3EAE3] dark:border-emerald-900/60 rounded-lg"
               >
                 Tutup
               </button>
@@ -995,7 +1070,7 @@ export const CardsView: React.FC<CardsViewProps> = ({
                 type="button"
                 disabled={printingPdf}
                 onClick={handleDownloadA4Sheet}
-                className="inline-flex items-center gap-2 px-5 py-2 text-sm font-semibold text-white bg-[#12452F] rounded-lg hover:bg-[#176B45] disabled:opacity-50"
+                className="inline-flex items-center gap-2 px-5 py-2 text-sm font-semibold text-white bg-[#12452F] dark:bg-emerald-600 rounded-lg hover:bg-[#176B45] dark:hover:bg-emerald-500 disabled:opacity-50"
               >
                 <Printer className="w-4 h-4" />
                 {printingPdf ? 'Menyiapkan PDF A4...' : 'Unduh Lembar Cetak A4 (PDF)'}

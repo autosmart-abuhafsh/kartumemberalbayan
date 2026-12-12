@@ -9,8 +9,9 @@ import {
   XCircle,
 } from 'lucide-react';
 import { api } from '../api';
+import { ThemeToggleButton } from '../components/ThemeContext';
 import type { VerificationResult } from '../types';
-import { formatIndonesianDate } from '../utils/domain';
+import { OFFICIAL_LOGO_URL, formatIndonesianDate } from '../utils/domain';
 
 interface VerifyPublicViewProps {
   token: string;
@@ -41,74 +42,79 @@ export const VerifyPublicView: React.FC<VerifyPublicViewProps> = ({ token, onBac
         return {
           title: 'IDENTITAS TERVERIFIKASI AKTIF',
           subtitle: 'Kartu identitas ini resmi, sah, dan aktif terdaftar di lembaga.',
-          bg: 'bg-[#E5F2E9]',
-          border: 'border-[#176B45]/30',
-          text: 'text-[#12452F]',
+          bg: 'bg-[#E5F2E9] dark:bg-emerald-950/70',
+          border: 'border-[#176B45]/30 dark:border-emerald-700/60',
+          text: 'text-[#12452F] dark:text-emerald-200',
           Icon: CheckCircle2,
         };
       case 'PENDING':
         return {
           title: 'MENUNGGU VERIFIKASI',
           subtitle: 'Kartu masih dalam tahap draf atau menunggu pengesahan pimpinan.',
-          bg: 'bg-amber-50',
-          border: 'border-amber-300',
-          text: 'text-amber-900',
+          bg: 'bg-amber-50 dark:bg-amber-950/50',
+          border: 'border-amber-300 dark:border-amber-800/70',
+          text: 'text-amber-900 dark:text-amber-200',
           Icon: Clock,
         };
       case 'EXPIRED':
         return {
           title: 'MASA BERLAKU KARTU HABIS',
           subtitle: 'Masa berlaku kartu identitas ini telah berakhir. Mohon perbarui di sekretariat.',
-          bg: 'bg-amber-50',
-          border: 'border-amber-300',
-          text: 'text-amber-900',
+          bg: 'bg-amber-50 dark:bg-amber-950/50',
+          border: 'border-amber-300 dark:border-amber-800/70',
+          text: 'text-amber-900 dark:text-amber-200',
           Icon: ShieldAlert,
         };
       case 'REVOKED':
         return {
           title: 'KARTU DICABUT',
           subtitle: 'Kartu ini telah dicabut oleh pengelola lembaga dan tidak berlaku lagi.',
-          bg: 'bg-red-50',
-          border: 'border-red-300',
-          text: 'text-red-900',
+          bg: 'bg-red-50 dark:bg-red-950/50',
+          border: 'border-red-300 dark:border-red-800/70',
+          text: 'text-red-900 dark:text-red-200',
           Icon: ShieldX,
         };
       default:
         return {
           title: 'KARTU TIDAK AKTIF',
           subtitle: 'Status kartu atau keanggotaan saat ini nonaktif.',
-          bg: 'bg-red-50',
-          border: 'border-red-300',
-          text: 'text-red-900',
+          bg: 'bg-red-50 dark:bg-red-950/50',
+          border: 'border-red-300 dark:border-red-800/70',
+          text: 'text-red-900 dark:text-red-200',
           Icon: XCircle,
         };
     }
   };
 
   return (
-    <div className="min-h-screen bg-[#FAF9F2] islamic-lattice-subtle py-8 px-4">
+    <div className="min-h-screen bg-transparent py-8 px-4 relative z-10">
       <div className="max-w-xl mx-auto">
-        <div className="mb-6 flex items-center justify-between">
+        <div className="mb-6 flex items-center justify-between gap-3">
           <button
             type="button"
             onClick={onBackToApp}
-            className="inline-flex items-center gap-2 text-sm font-semibold text-[#12452F] hover:text-[#176B45]"
+            className="inline-flex items-center gap-2 text-sm font-semibold text-[#12452F] dark:text-emerald-300 hover:text-[#176B45] dark:hover:text-emerald-200"
           >
             <ArrowLeft className="w-4 h-4" />
             Kembali ke Portal Al Bayan
           </button>
-          <span className="text-xs text-[#718078] font-mono">Verifikasi Resmi QR</span>
+          <div className="flex items-center gap-2.5">
+            <span className="hidden sm:inline text-xs text-[#718078] dark:text-[#93B0A1] font-mono">
+              Verifikasi Resmi QR
+            </span>
+            <ThemeToggleButton compact />
+          </div>
         </div>
 
-        <div className="bg-white border border-[#E3EAE3] rounded-2xl overflow-hidden shadow-sm">
+        <div className="bg-white/95 dark:bg-[#0D1E16]/95 backdrop-blur-md border border-[#E3EAE3] dark:border-emerald-900/60 rounded-2xl overflow-hidden shadow-lg">
           {/* Header Lembaga */}
-          <div className="bg-[#12452F] px-6 py-5 text-white flex items-center gap-4">
-            <div className="w-12 h-12 rounded-xl bg-white p-1.5 shrink-0 flex items-center justify-center">
+          <div className="bg-[#12452F] dark:bg-[#09291B] px-6 py-5 text-white flex items-center gap-4">
+            <div className="w-12 h-12 rounded-full bg-white p-1 shrink-0 flex items-center justify-center ring-2 ring-[#C5A45D]/70 overflow-hidden">
               <img
-                src={result?.institutionLogo || '/src/assets/images/albayan_logo_1796005074570.jpg'}
+                src={result?.institutionLogo || OFFICIAL_LOGO_URL}
                 alt="Logo TPQ Tahfidz Al Bayan"
                 referrerPolicy="no-referrer"
-                className="w-full h-full object-contain"
+                className="w-full h-full object-contain rounded-full"
               />
             </div>
             <div>
@@ -123,14 +129,14 @@ export const VerifyPublicView: React.FC<VerifyPublicViewProps> = ({ token, onBac
 
           <div className="p-6 sm:p-8">
             {loading ? (
-              <div className="py-12 text-center text-sm text-[#718078]">
+              <div className="py-12 text-center text-sm text-[#718078] dark:text-[#93B0A1]">
                 Memeriksa keabsahan token kartu...
               </div>
             ) : error || !result ? (
-              <div className="rounded-xl bg-red-50 border border-red-200 p-6 text-center">
-                <XCircle className="w-10 h-10 text-red-600 mx-auto" />
-                <h2 className="mt-3 text-base font-bold text-red-900">Identitas Tidak Valid</h2>
-                <p className="mt-1.5 text-sm text-red-800">{error}</p>
+              <div className="rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900/60 p-6 text-center">
+                <XCircle className="w-10 h-10 text-red-600 dark:text-red-400 mx-auto" />
+                <h2 className="mt-3 text-base font-bold text-red-900 dark:text-red-200">Identitas Tidak Valid</h2>
+                <p className="mt-1.5 text-sm text-red-800 dark:text-red-300">{error}</p>
               </div>
             ) : (
               <>
@@ -152,8 +158,8 @@ export const VerifyPublicView: React.FC<VerifyPublicViewProps> = ({ token, onBac
                 })()}
 
                 {/* Public Member Identity */}
-                <div className="mt-6 flex flex-col sm:flex-row items-center sm:items-start gap-5 pb-6 border-b border-[#E3EAE3]">
-                  <div className="w-24 h-28 rounded-xl overflow-hidden bg-[#E5F2E9] border border-[#E3EAE3] shrink-0 flex items-center justify-center">
+                <div className="mt-6 flex flex-col sm:flex-row items-center sm:items-start gap-5 pb-6 border-b border-[#E3EAE3] dark:border-emerald-900/50">
+                  <div className="w-24 h-28 rounded-xl overflow-hidden bg-[#E5F2E9] dark:bg-emerald-950/60 border border-[#E3EAE3] dark:border-emerald-900/60 shrink-0 flex items-center justify-center">
                     {result.photoUrl ? (
                       <img
                         src={result.photoUrl}
@@ -162,7 +168,7 @@ export const VerifyPublicView: React.FC<VerifyPublicViewProps> = ({ token, onBac
                         className="w-full h-full object-cover"
                       />
                     ) : (
-                      <span className="text-2xl font-bold text-[#176B45]">
+                      <span className="text-2xl font-bold text-[#176B45] dark:text-emerald-300">
                         {result.fullName
                           .split(' ')
                           .slice(0, 2)
@@ -173,46 +179,46 @@ export const VerifyPublicView: React.FC<VerifyPublicViewProps> = ({ token, onBac
                     )}
                   </div>
                   <div className="text-center sm:text-left flex-1">
-                    <div className="text-xs font-semibold text-[#176B45] tracking-wide">
+                    <div className="text-xs font-semibold text-[#176B45] dark:text-emerald-400 tracking-wide">
                       {result.category} · Versi v{result.version}
                     </div>
-                    <h2 className="text-xl font-bold text-[#26352D] mt-1">{result.fullName}</h2>
-                    <div className="text-sm font-mono font-semibold text-[#12452F] mt-1 tabular-nums">
+                    <h2 className="text-xl font-bold text-[#26352D] dark:text-[#ECF5F0] mt-1">{result.fullName}</h2>
+                    <div className="text-sm font-mono font-semibold text-[#12452F] dark:text-emerald-300 mt-1 tabular-nums">
                       {result.memberCode}
                     </div>
-                    <div className="text-sm text-[#718078] mt-1">{result.classOrRole}</div>
+                    <div className="text-sm text-[#718078] dark:text-[#93B0A1] mt-1">{result.classOrRole}</div>
                   </div>
                 </div>
 
                 {/* Structured verification metadata */}
                 <dl className="mt-5 grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
-                  <div className="border-b border-[#E3EAE3] pb-3">
-                    <dt className="text-xs text-[#718078]">Status Kartu</dt>
-                    <dd className="font-semibold text-[#26352D] mt-0.5">
+                  <div className="border-b border-[#E3EAE3] dark:border-emerald-900/40 pb-3">
+                    <dt className="text-xs text-[#718078] dark:text-[#93B0A1]">Status Kartu</dt>
+                    <dd className="font-semibold text-[#26352D] dark:text-[#ECF5F0] mt-0.5">
                       {result.cardStatus} ({result.statusCode})
                     </dd>
                   </div>
-                  <div className="border-b border-[#E3EAE3] pb-3">
-                    <dt className="text-xs text-[#718078]">Status Keanggotaan</dt>
-                    <dd className="font-semibold text-[#26352D] mt-0.5">{result.memberStatus}</dd>
+                  <div className="border-b border-[#E3EAE3] dark:border-emerald-900/40 pb-3">
+                    <dt className="text-xs text-[#718078] dark:text-[#93B0A1]">Status Keanggotaan</dt>
+                    <dd className="font-semibold text-[#26352D] dark:text-[#ECF5F0] mt-0.5">{result.memberStatus}</dd>
                   </div>
-                  <div className="border-b border-[#E3EAE3] pb-3">
-                    <dt className="text-xs text-[#718078]">Tanggal Penerbitan</dt>
-                    <dd className="font-medium text-[#26352D] mt-0.5 tabular-nums">
+                  <div className="border-b border-[#E3EAE3] dark:border-emerald-900/40 pb-3">
+                    <dt className="text-xs text-[#718078] dark:text-[#93B0A1]">Tanggal Penerbitan</dt>
+                    <dd className="font-medium text-[#26352D] dark:text-[#ECF5F0] mt-0.5 tabular-nums">
                       {formatIndonesianDate(result.issuedAt)}
                     </dd>
                   </div>
-                  <div className="border-b border-[#E3EAE3] pb-3">
-                    <dt className="text-xs text-[#718078]">Berlaku Hingga</dt>
-                    <dd className="font-medium text-[#26352D] mt-0.5 tabular-nums">
+                  <div className="border-b border-[#E3EAE3] dark:border-emerald-900/40 pb-3">
+                    <dt className="text-xs text-[#718078] dark:text-[#93B0A1]">Berlaku Hingga</dt>
+                    <dd className="font-medium text-[#26352D] dark:text-[#ECF5F0] mt-0.5 tabular-nums">
                       {formatIndonesianDate(result.expiresAt)}
                     </dd>
                   </div>
                 </dl>
 
-                <div className="mt-6 pt-4 text-xs text-[#718078] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div className="mt-6 pt-4 text-xs text-[#718078] dark:text-[#93B0A1] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                   <span>{result.institutionAddress}</span>
-                  <span className="inline-flex items-center gap-1.5 font-medium text-[#12452F] whitespace-nowrap">
+                  <span className="inline-flex items-center gap-1.5 font-medium text-[#12452F] dark:text-emerald-300 whitespace-nowrap">
                     <Phone className="w-3.5 h-3.5" />
                     {result.institutionWhatsapp}
                   </span>

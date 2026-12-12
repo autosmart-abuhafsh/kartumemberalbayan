@@ -13,16 +13,35 @@
       property="og:description"
       content="Platform manajemen anggota, desain kartu identitas digital kustom, penerbitan kartu CR80, dan verifikasi QR Code resmi TPQ Tahfidz Al Bayan."
     />
+    <meta property="og:image" content="/assets/aistudio/LOGO_TPQ_AL_BAYAN_1024X1024_36f0cad9.jpg" />
     <meta property="og:type" content="website" />
     <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" type="image/jpeg" href="/assets/aistudio/LOGO_TPQ_AL_BAYAN_1024X1024_36f0cad9.jpg" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
       href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
       rel="stylesheet"
     />
+    <script>
+      (function () {
+        try {
+          var saved = localStorage.getItem('albayan-theme');
+          var theme = saved === 'dark' || saved === 'light'
+            ? saved
+            : window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches
+              ? 'dark'
+              : 'light';
+          if (theme === 'dark') {
+            document.documentElement.classList.add('dark');
+          } else {
+            document.documentElement.classList.remove('dark');
+          }
+        } catch (e) {}
+      })();
+    </script>
   </head>
-  <body class="bg-[#FAF9F2] text-[#26352D] antialiased selection:bg-[#E5F2E9] selection:text-[#12452F]">
+  <body class="bg-[#FAF9F2] dark:bg-[#0B1410] text-[#26352D] dark:text-[#ECF3EE] antialiased selection:bg-[#E5F2E9] selection:text-[#12452F] dark:selection:bg-[#176B45] dark:selection:text-white">
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

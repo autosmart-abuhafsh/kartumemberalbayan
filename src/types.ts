@@ -31,7 +31,8 @@ export type ElementType =
   | 'text'
   | 'line'
   | 'ornament'
-  | 'shape';
+  | 'shape'
+  | 'chip';
 
 export type DynamicFieldKey =
   | 'institution_name'
@@ -288,3 +289,19 @@ export interface DashboardMetrics {
   monthlyGrowth: Array<{ month: string; count: number; cumulative: number }>;
   cardStatusBreakdown: Array<{ status: CardStatus; count: number }>;
 }
+
+export interface AppsScriptConfig {
+  webAppUrl: string;
+  hasSecret: boolean;
+  secretPreview: string;
+  autoSync: boolean;
+  lastSyncAt: string | null;
+  lastSyncStatus: string;
+}
+
+export interface MfaSecuritySummary {
+  mfaEnabled: boolean;
+  isDefaultUnifiedPin: boolean;
+  updatedAt: string | null;
+}
+

@@ -122,11 +122,11 @@ export const CardCanvas: React.FC<CardCanvasProps> = ({
   return (
     <div
       data-testid={`card-canvas-${side}`}
-      className="relative overflow-hidden select-none shadow-md border border-[#E3EAE3]/60"
+      className="relative overflow-hidden select-none shadow-lg border border-[#C5A45D]/45"
       style={{
         width: `${widthPx}px`,
         height: `${heightPx}px`,
-        borderRadius: `${Math.round(28 * scale)}px`,
+        borderRadius: `${Math.round(30 * scale)}px`,
         ...bgStyle,
       }}
       onClick={() => {
@@ -142,6 +142,16 @@ export const CardCanvas: React.FC<CardCanvasProps> = ({
           className="absolute inset-0 w-full h-full object-cover pointer-events-none"
         />
       )}
+
+      {/* Subtle metallic sheen overlay */}
+      <div
+        aria-hidden="true"
+        className="absolute inset-0 pointer-events-none"
+        style={{
+          background:
+            'linear-gradient(125deg, rgba(255,255,255,0.10) 0%, rgba(255,255,255,0.0) 42%, rgba(197,164,93,0.09) 100%)',
+        }}
+      />
 
       {/* Subtle Islamic geometric pattern overlay */}
       {bg.ornamentPattern !== 'none' && bg.ornamentOpacity > 0 && (
@@ -196,6 +206,25 @@ export const CardCanvas: React.FC<CardCanvasProps> = ({
         </svg>
       )}
 
+      {/* Executive Inner Guilloche Security Frame */}
+      <svg
+        className="absolute inset-0 w-full h-full pointer-events-none"
+        viewBox={`0 0 ${logicalW} ${logicalH}`}
+        aria-hidden="true"
+      >
+        <rect
+          x="14"
+          y="14"
+          width={logicalW - 28}
+          height={logicalH - 28}
+          rx="20"
+          fill="none"
+          stroke={bg.ornamentColor || '#C5A45D'}
+          strokeOpacity="0.28"
+          strokeWidth="1.4"
+        />
+      </svg>
+
       {/* Scaled logical layer */}
       <div
         className="absolute top-0 left-0 origin-top-left"
@@ -245,6 +274,22 @@ export const CardCanvas: React.FC<CardCanvasProps> = ({
                   borderRadius: `${el.borderRadius || 0}px`,
                 }}
               />
+            );
+          } else if (el.type === 'chip') {
+            const chipBase = el.color || '#D8B767';
+            content = (
+              <svg viewBox="0 0 84 60" className="w-full h-full" aria-hidden="true">
+                <defs>
+                  <linearGradient id={`chipGrad-${el.id}`} x1="0" y1="0" x2="1" y2="1">
+                    <stop offset="0%" stopColor="#F8E7B0" />
+                    <stop offset="50%" stopColor={chipBase} />
+                    <stop offset="100%" stopColor="#9C7A33" />
+                  </linearGradient>
+                </defs>
+                <rect x="2" y="2" width="80" height="56" rx="9" fill={`url(#chipGrad-${el.id})`} stroke="#FFF4D2" strokeWidth="1.2" />
+                <path d="M2 22 H26 M2 38 H26 M58 22 H82 M58 38 H82 M32 2 V58 M52 2 V58" stroke="#6E531B" strokeOpacity="0.65" strokeWidth="1.5" fill="none" />
+                <rect x="28" y="18" width="28" height="24" rx="4" fill="none" stroke="#6E531B" strokeOpacity="0.65" strokeWidth="1.5" />
+              </svg>
             );
           } else if (el.type === 'ornament') {
             content = (
