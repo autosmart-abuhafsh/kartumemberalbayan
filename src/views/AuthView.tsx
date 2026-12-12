@@ -57,7 +57,6 @@ export const AuthView: React.FC<AuthViewProps> = ({ onAuthenticated, onOpenVerif
   const [appsScriptOpen, setAppsScriptOpen] = useState(false);
   const [appsCfg, setAppsCfg] = useState<AppsScriptConfig | null>(null);
   const [scriptUrl, setScriptUrl] = useState('');
-  const [scriptSecret, setScriptSecret] = useState('');
   const [autoSync, setAutoSync] = useState(true);
   const [connectingScript, setConnectingScript] = useState(false);
   const [scriptFeedback, setScriptFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
@@ -93,6 +92,7 @@ export const AuthView: React.FC<AuthViewProps> = ({ onAuthenticated, onOpenVerif
   const handleUnlockGate = async (e: React.FormEvent) => {
     e.preventDefault();
     setGateError('');
+    setError('');
     setUnlockingGate(true);
     try {
       const res = await api.unlockAdminGate(gateCode.trim());
@@ -118,13 +118,11 @@ export const AuthView: React.FC<AuthViewProps> = ({ onAuthenticated, onOpenVerif
       const res = await api.connectAppsScriptFromLogin({
         gateToken,
         webAppUrl: scriptUrl.trim(),
-        secret: scriptSecret.trim() || undefined,
         autoSync,
         mode,
       });
       setAppsCfg(res.config);
       setAppsScriptSyncToken(res.appsScriptSyncToken);
-      setScriptSecret('');
       const actionMsg =
         res.syncAction === 'pushed_initial'
           ? `Terkoneksi ke "${res.spreadsheetName}" & sinkron awal data berhasil.`
@@ -513,12 +511,12 @@ export const AuthView: React.FC<AuthViewProps> = ({ onAuthenticated, onOpenVerif
                     </div>
                   </div>
 
-                  {gateError && (
+                  {(gateError || error) && (
                     <div
                       role="alert"
                       className="mb-5 rounded-xl bg-red-50 dark:bg-red-950/60 border border-red-200 dark:border-red-800 px-4 py-3 text-sm text-red-800 dark:text-red-200"
                     >
-                      {gateError}
+                      {gateError || error}
                     </div>
                   )}
 
@@ -785,27 +783,6 @@ export const AuthView: React.FC<AuthViewProps> = ({ onAuthenticated, onOpenVerif
                               value={scriptUrl}
                               onChange={(e) => setScriptUrl(e.target.value)}
                               placeholder="https://script.google.com/macros/s/.../exec"
-                              className="w-full px-3 py-2 text-xs bg-white dark:bg-[#111F18] text-[#26352D] dark:text-[#ECF3EE] border border-[#E3EAE3] dark:border-[#243B2F] rounded-lg focus:border-[#176B45] focus:outline-none"
-                            />
-                          </div>
-
-                          <div>
-                            <label
-                              htmlFor="login-apps-script-secret"
-                              className="block text-xs font-semibold text-[#26352D] dark:text-[#ECF3EE] mb-1"
-                            >
-                              Secret Token Apps Script (Opsional)
-                            </label>
-                            <input
-                              id="login-apps-script-secret"
-                              type="password"
-                              value={scriptSecret}
-                              onChange={(e) => setScriptSecret(e.target.value)}
-                              placeholder={
-                                appsCfg?.hasSecret
-                                  ? `Tersimpan (${appsCfg.secretPreview}) · kosongkan untuk mempertahankan`
-                                  : 'Kosongkan jika Code.gs tanpa secret'
-                              }
                               className="w-full px-3 py-2 text-xs bg-white dark:bg-[#111F18] text-[#26352D] dark:text-[#ECF3EE] border border-[#E3EAE3] dark:border-[#243B2F] rounded-lg focus:border-[#176B45] focus:outline-none"
                             />
                           </div>

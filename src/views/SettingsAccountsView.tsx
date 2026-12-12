@@ -74,7 +74,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     lastSyncStatus: 'Belum terhubung',
   });
   const [webAppUrl, setWebAppUrl] = useState('');
-  const [scriptSecret, setScriptSecret] = useState('');
   const [autoSync, setAutoSync] = useState(false);
   const [savingScriptCfg, setSavingScriptCfg] = useState(false);
   const [testingScript, setTestingScript] = useState(false);
@@ -215,11 +214,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     try {
       const res = await api.saveAppsScriptConfig({
         webAppUrl: webAppUrl.trim(),
-        secret: scriptSecret.trim() || undefined,
         autoSync,
       });
       setAppsCfg(res.config);
-      setScriptSecret('');
       onNotify('success', 'Konfigurasi Google Apps Script berhasil disimpan.');
     } catch (err: any) {
       onNotify('error', err?.message || 'Gagal menyimpan konfigurasi Apps Script.');
@@ -233,7 +230,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     try {
       const res = await api.testAppsScript({
         webAppUrl: webAppUrl.trim(),
-        secret: scriptSecret.trim() || undefined,
       });
       setAppsCfg(res.config);
       onNotify('success', `Koneksi berhasil: ${res.result?.spreadsheetName || 'Google Sheets siap'}.`);
@@ -617,26 +613,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   className="w-full px-3 py-2 text-xs sm:text-sm font-mono bg-white dark:bg-[#0D1813] text-[#26352D] dark:text-[#ECF3EE] border border-[#E3EAE3] dark:border-[#243B2F] rounded-lg"
                 />
                 <p className="text-[11px] text-[#718078] dark:text-[#9BB0A5] mt-1">
-                  Hanya menerima endpoint resmi <code>script.google.com/macros/...</code>
+                  Cukup tempel URL Web App resmi (<code>script.google.com/macros/s/.../exec</code>) sebagai server database Google Sheet.
                 </p>
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-[#26352D] dark:text-[#ECF3EE] mb-1">
-                  Token Rahasia (ALBAYAN_SECRET){' '}
-                  {appsCfg.hasSecret && (
-                    <span className="text-[#176B45] dark:text-[#C5A45D] font-mono">
-                      · Tersimpan ({appsCfg.secretPreview})
-                    </span>
-                  )}
-                </label>
-                <input
-                  type="password"
-                  value={scriptSecret}
-                  onChange={(e) => setScriptSecret(e.target.value)}
-                  placeholder={appsCfg.hasSecret ? 'Biarkan kosong jika tidak ingin mengubah' : 'Isi sesuai ALBAYAN_SECRET di Setup.gs'}
-                  className="w-full px-3 py-2 text-sm bg-white dark:bg-[#0D1813] text-[#26352D] dark:text-[#ECF3EE] border border-[#E3EAE3] dark:border-[#243B2F] rounded-lg"
-                />
               </div>
 
               <label className="flex items-start gap-2.5 pt-1 cursor-pointer">
@@ -722,8 +700,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   <code>Setup.gs</code>), lalu tempel kode dari tab <strong>Setup.gs</strong> di bawah.
                 </li>
                 <li>
-                  Di editor Apps Script, ubah nilai <code>ALBAYAN_SECRET</code> di dalam <code>Setup.gs</code> agar unik,
-                  lalu klik <strong>Run &rarr; setupAlBayanDatabase</strong> untuk membuat 7 sheet otomatis beserta header rapi.
+                  Di editor Apps Script, pilih fungsi <strong>setupAlBayanSheets</strong> lalu klik <strong>Run</strong> untuk membuat 7 sheet database otomatis beserta header rapi.
                 </li>
                 <li>
                   Klik <strong>Deploy &rarr; New deployment &rarr; Web app</strong>, set Execute as <strong>Me</strong> dan Who has access{' '}
@@ -912,7 +889,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               <div className="p-3.5 rounded-xl bg-[#FAF9F2] dark:bg-[#0D1813] border border-[#E3EAE3] dark:border-[#243B2F]">
                 <div className="font-bold mb-1">3. Environment Variables di Vercel Dashboard</div>
                 <p className="font-mono text-[11px] text-[#176B45] dark:text-[#C5A45D] leading-relaxed">
-                  ADMIN_PASSCODE · ADMIN_MFA_PASSWORD · ADMIN_MFA_PIN · APPS_SCRIPT_URL · APPS_SCRIPT_SECRET
+                  ADMIN_PASSCODE · ADMIN_MFA_PASSWORD · ADMIN_MFA_PIN · APPS_SCRIPT_URL
                 </p>
               </div>
             </div>

@@ -1,16 +1,14 @@
 export interface AppsScriptTemplateOptions {
   institutionName?: string;
-  secretHint?: string;
 }
 
 export function generateSetupGs(options: AppsScriptTemplateOptions = {}): string {
   const instName = (options.institutionName || 'TPQ Tahfidz Al Bayan').replace(/'/g, "\\'");
-  const secretValue = (options.secretHint || 'ALBAYAN_SYNC_SECRET_2026').replace(/'/g, "\\'");
 
   return `/**
  * ============================================================================
  * AL BAYAN — DIGITAL IDENTITY MANAGEMENT SYSTEM
- * File: Setup.gs (Jalankan 1x untuk inisialisasi Google Sheet Database & Secret)
+ * File: Setup.gs (Jalankan 1x untuk inisialisasi Google Sheet Database)
  * Lembaga: ${instName}
  * ============================================================================
  * CARA PAKAI:
@@ -19,7 +17,7 @@ export function generateSetupGs(options: AppsScriptTemplateOptions = {}): string
  * 3. Buat file script utama bernama "Code.gs", tempel kode dari tab Code.gs.
  * 4. Pilih fungsi "setupAlBayanSheets" di toolbar atas, klik "Run" (Jalankan).
  * 5. Setelah selesai, Deploy -> New deployment -> Web app (Execute as: Me, Access: Anyone).
- * 6. Salin Web App URL dan Secret Key ke dashboard Pengaturan -> Integrasi Apps Script.
+ * 6. Salin Web App URL (/exec) ke form Login Admin atau Pengaturan -> Integrasi Apps Script.
  */
 
 var ALBAYAN_SCHEMA = {
@@ -61,11 +59,6 @@ function setupAlBayanSheets() {
     throw new Error('Jalankan script ini dari Google Spreadsheet (Extensions -> Apps Script).');
   }
 
-  var props = PropertiesService.getScriptProperties();
-  if (!props.getProperty('ALBAYAN_SECRET')) {
-    props.setProperty('ALBAYAN_SECRET', '${secretValue}');
-  }
-
   var sheetNames = Object.keys(ALBAYAN_SCHEMA);
   for (var i = 0; i < sheetNames.length; i++) {
     var name = sheetNames[i];
@@ -75,7 +68,6 @@ function setupAlBayanSheets() {
       sheet = ss.insertSheet(name);
     }
 
-    // Set headers if empty or mismatched
     var existingCols = sheet.getLastColumn();
     var needHeader = sheet.getLastRow() === 0 || existingCols < headers.length;
     if (needHeader) {
@@ -110,15 +102,7 @@ function setupAlBayanSheets() {
     ]);
   }
 
-  Logger.log('Setup database Google Sheet AL BAYAN selesai! Secret: ' + props.getProperty('ALBAYAN_SECRET'));
-}
-
-function rotateAlBayanSecret(newSecret) {
-  if (!newSecret || String(newSecret).length < 8) {
-    throw new Error('Secret minimal 8 karakter.');
-  }
-  PropertiesService.getScriptProperties().setProperty('ALBAYAN_SECRET', String(newSecret));
-  Logger.log('ALBAYAN_SECRET berhasil diperbarui.');
+  Logger.log('Setup database Google Sheet AL BAYAN selesai dan siap dideploy!');
 }
 `;
 }
@@ -132,22 +116,14 @@ export function generateCodeGs(options: AppsScriptTemplateOptions = {}): string 
  * File: Code.gs (Web App API Server Database Google Sheets)
  * Lembaga: ${instName}
  * ============================================================================
- * Endpoint ini menerima permintaan HTTPS JSON terautentikasi dari server Al Bayan
- * untuk sinkronisasi otomatis (Push) maupun pengambilan cadangan (Pull).
+ * Endpoint ini menghubungkan Google Spreadsheet secara langsung dengan
+ * aplikasi AL BAYAN cukup menggunakan URL Web App (/exec).
  */
 
 function jsonResponse(payload) {
   return ContentService
     .createTextOutput(JSON.stringify(payload))
     .setMimeType(ContentService.MimeType.JSON);
-}
-
-function verifySecret(providedSecret) {
-  var expected = PropertiesService.getScriptProperties().getProperty('ALBAYAN_SECRET') || '';
-  if (!expected) {
-    return false;
-  }
-  return String(providedSecret || '') === String(expected);
 }
 
 function doGet(e) {
@@ -159,11 +135,6 @@ function doGet(e) {
       institution: '${instName}',
       timestamp: new Date().toISOString()
     });
-  }
-
-  var secret = (e && e.parameter && e.parameter.secret) ? String(e.parameter.secret) : '';
-  if (!verifySecret(secret)) {
-    return jsonResponse({ ok: false, error: 'Unauthorized: Secret tidak sesuai.' });
   }
 
   if (action === 'pull_all') {
@@ -185,11 +156,6 @@ function doPost(e) {
   try {
     var raw = (e && e.postData && e.postData.contents) ? e.postData.contents : '{}';
     var body = JSON.parse(raw);
-
-    if (!verifySecret(body.secret)) {
-      return jsonResponse({ ok: false, error: 'Unauthorized: Secret key tidak cocok dengan Script Properties.' });
-    }
-
     var action = String(body.action || 'ping');
     var ss = SpreadsheetApp.getActiveSpreadsheet();
 
@@ -204,14 +170,15 @@ function doPost(e) {
     }
 
     if (action === 'sync_all') {
+      var payload = body.data || body;
       var counts = {
-        members: writeObjectsToSheet(ss, 'Members', body.members || []),
-        cards: writeObjectsToSheet(ss, 'MemberCards', body.cards || []),
-        templates: writeObjectsToSheet(ss, 'CardTemplates', body.templates || []),
-        announcements: writeObjectsToSheet(ss, 'Announcements', body.announcements || []),
-        verifications: writeObjectsToSheet(ss, 'Verifications', body.verifications || []),
-        settings: writeObjectsToSheet(ss, 'Settings', body.settings ? [body.settings] : []),
-        logs: writeObjectsToSheet(ss, 'ActivityLogs', body.logs || [])
+        members: writeObjectsToSheet(ss, 'Members', payload.members || []),
+        cards: writeObjectsToSheet(ss, 'MemberCards', payload.cards || []),
+        templates: writeObjectsToSheet(ss, 'CardTemplates', payload.templates || []),
+        announcements: writeObjectsToSheet(ss, 'Announcements', payload.announcements || []),
+        verifications: writeObjectsToSheet(ss, 'Verifications', payload.verifications || []),
+        settings: writeObjectsToSheet(ss, 'Settings', payload.settings ? [payload.settings] : []),
+        logs: writeObjectsToSheet(ss, 'ActivityLogs', payload.activityLogs || payload.logs || [])
       };
       return jsonResponse({
         ok: true,
@@ -252,7 +219,6 @@ function writeObjectsToSheet(ss, sheetName, rows) {
     sheet.getRange(1, 1, 1, headers.length).setValues([headers]);
   }
 
-  // Clear existing data rows while preserving styled header
   var lastRow = sheet.getLastRow();
   if (lastRow > 1) {
     sheet.getRange(2, 1, lastRow - 1, Math.max(1, headers.length)).clearContent();

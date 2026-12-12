@@ -149,7 +149,8 @@ export async function openSqliteDatabase(
   if (options.preferNative) {
     try {
       const req = createRequire(path.resolve(process.cwd(), 'package.json'));
-      const BetterSqlite = req('better-sqlite3') as new (file: string) => SqliteDatabase;
+      const nativePkg = ['better', 'sqlite3'].join('-');
+      const BetterSqlite = req(nativePkg) as new (file: string) => SqliteDatabase;
       const nativeDb = new BetterSqlite(dbPath);
       return { db: nativeDb, engine: 'better-sqlite3' };
     } catch {
@@ -157,7 +158,14 @@ export async function openSqliteDatabase(
     }
   }
 
-  const SQL = await initSqlJs();
+  const resolvedInitSqlJs =
+    typeof initSqlJs === 'function'
+      ? initSqlJs
+      : (initSqlJs as unknown as { default?: typeof initSqlJs })?.default;
+  if (typeof resolvedInitSqlJs !== 'function') {
+    throw new Error('Gagal memuat modul SQL.js WASM.');
+  }
+  const SQL = await resolvedInitSqlJs();
   let existingData: Uint8Array | undefined;
   if (fs.existsSync(dbPath)) {
     existingData = new Uint8Array(fs.readFileSync(dbPath));

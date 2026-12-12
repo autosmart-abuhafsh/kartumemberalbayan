@@ -364,7 +364,7 @@ async function invokeAppsScript(
     },
     body: JSON.stringify({
       action,
-      secret,
+      ...(secret ? { secret } : {}),
       data,
     }),
     redirect: 'follow',
@@ -628,7 +628,6 @@ export function createApiRouter(): express.Router {
 
     const current = getAppsScriptServerConfig(db);
     const webAppUrlInput = typeof req.body?.webAppUrl === 'string' ? req.body.webAppUrl.trim() : current.webAppUrl;
-    const secretInput = typeof req.body?.secret === 'string' ? req.body.secret.trim() : '';
     const autoSync = req.body?.autoSync !== undefined ? Boolean(req.body.autoSync) : current.autoSync;
     const mode = req.body?.mode === 'push' ? 'push' : req.body?.mode === 'pull' ? 'pull' : 'connect';
 
@@ -638,12 +637,12 @@ export function createApiRouter(): express.Router {
       return;
     }
 
-    const effectiveSecret = secretInput || current.secret;
+    const effectiveSecret = '';
 
     try {
       saveAppsScriptServerConfig(db, {
         webAppUrl: urlCheck.normalizedUrl,
-        secret: effectiveSecret,
+        secret: '',
         autoSync,
       });
 
@@ -2195,13 +2194,11 @@ export function createApiRouter(): express.Router {
       return;
     }
 
-    const secretInput = typeof req.body?.secret === 'string' ? req.body.secret.trim() : '';
-    const clearSecret = Boolean(req.body?.clearSecret);
     const autoSync = Boolean(req.body?.autoSync);
 
     const config = saveAppsScriptServerConfig(db, {
       webAppUrl: check.normalizedUrl || '',
-      secret: clearSecret ? '' : secretInput ? secretInput : undefined,
+      secret: '',
       autoSync,
     });
 
@@ -2222,10 +2219,6 @@ export function createApiRouter(): express.Router {
       const db = getDb();
       const current = getAppsScriptServerConfig(db);
       const overrideUrl = typeof req.body?.webAppUrl === 'string' ? req.body.webAppUrl.trim() : current.webAppUrl;
-      const overrideSecret =
-        typeof req.body?.secret === 'string' && req.body.secret.trim().length > 0
-          ? req.body.secret.trim()
-          : current.secret;
 
       const check = validateAppsScriptUrl(overrideUrl);
       if (!check.valid || !check.normalizedUrl) {
@@ -2233,7 +2226,7 @@ export function createApiRouter(): express.Router {
         return;
       }
 
-      const result = await invokeAppsScript(check.normalizedUrl, overrideSecret, 'ping');
+      const result = await invokeAppsScript(check.normalizedUrl, '', 'ping');
       const config = saveAppsScriptServerConfig(db, {
         lastSyncStatus: `Terhubung · ${sanitizeText(result.spreadsheetName || 'Google Sheets', 80)}`,
       });

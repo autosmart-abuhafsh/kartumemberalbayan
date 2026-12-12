@@ -153,7 +153,7 @@ test('Admin Padlock Gate (2026) protects admin login and pre-login Apps Script e
     });
     assert.equal(ssrfRes.status, 400);
 
-    // 6. Admin login succeeds with valid gateToken
+    // 6. Admin login succeeds with valid gateToken and completes MFA (292802)
     const loginRes = await fetch(`${base}/api/auth/login`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -168,7 +168,77 @@ test('Admin Padlock Gate (2026) protects admin login and pre-login Apps Script e
     const loginData = (await loginRes.json()) as { mfaRequired?: boolean; mfaToken?: string };
     assert.equal(loginData.mfaRequired, true);
     assert.ok(loginData.mfaToken);
+
+    const mfaRes = await fetch(`${base}/api/auth/verify-mfa`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        mfaToken: loginData.mfaToken,
+        mfaPassword: process.env.ADMIN_MFA_PASSWORD?.trim() || '292802',
+        mfaPin: process.env.ADMIN_MFA_PIN?.trim() || '292802',
+      }),
+    });
+    assert.equal(mfaRes.status, 200);
+    const mfaData = (await mfaRes.json()) as { token: string; user: { role: string } };
+    assert.ok(mfaData.token);
+    assert.equal(mfaData.user.role, 'super_admin');
   } finally {
     server.close();
+  }
+});
+
+test('Apps Script templates operate without Secret Token requirement', async () => {
+  const { generateCodeGs, generateSetupGs } = await import('../src/utils/appsScriptTemplates');
+  const codeGs = generateCodeGs();
+  const setupGs = generateSetupGs();
+  assert.equal(codeGs.includes('ALBAYAN_SECRET'), false);
+  assert.equal(codeGs.includes('verifySecret'), false);
+  assert.equal(setupGs.includes('ALBAYAN_SECRET'), false);
+});
+
+test('Compiled Vercel serverless handler api/index.mjs runs in Node ESM and unlocks padlock 2026', async () => {
+  const handlerPath = path.resolve(process.cwd(), 'api/index.mjs');
+  assert.equal(fs.existsSync(handlerPath), true, 'api/index.mjs must be built before running test');
+  const prevVercel = process.env.VERCEL;
+  process.env.VERCEL = '1';
+
+  const mod = (await import(handlerPath)) as {
+    default: (req: http.IncomingMessage, res: http.ServerResponse) => Promise<void> | void;
+  };
+  const server = http.createServer((req, res) => {
+    void mod.default(req, res);
+  });
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', () => resolve()));
+
+  try {
+    const port = (server.address() as { port: number }).port;
+    const base = `http://127.0.0.1:${port}`;
+
+    const health = await fetch(`${base}/api/health`);
+    assert.equal(health.status, 200);
+    const healthJson = (await health.json()) as { ok: boolean; engine: string; vercel: boolean };
+    assert.equal(healthJson.ok, true);
+    assert.equal(healthJson.engine, 'sql.js');
+    assert.equal(healthJson.vercel, true);
+
+    const status = await fetch(`${base}/api/auth/status`);
+    assert.equal(status.status, 200);
+
+    const unlock = await fetch(`${base}/api/auth/unlock-gate`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ gateCode: '2026' }),
+    });
+    assert.equal(unlock.status, 200);
+    const unlockJson = (await unlock.json()) as { ok: boolean; gateToken: string };
+    assert.equal(unlockJson.ok, true);
+    assert.ok(unlockJson.gateToken);
+  } finally {
+    server.close();
+    if (prevVercel === undefined) {
+      delete process.env.VERCEL;
+    } else {
+      process.env.VERCEL = prevVercel;
+    }
   }
 });

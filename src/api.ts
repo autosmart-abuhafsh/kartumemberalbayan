@@ -93,7 +93,6 @@ export const api = {
   connectAppsScriptFromLogin: (payload: {
     gateToken: string;
     webAppUrl: string;
-    secret?: string;
     autoSync: boolean;
     mode?: 'connect' | 'pull' | 'push';
   }) =>
@@ -291,8 +290,6 @@ export const api = {
 
   saveAppsScriptConfig: (payload: {
     webAppUrl: string;
-    secret?: string;
-    clearSecret?: boolean;
     autoSync: boolean;
   }) =>
     request<{ config: AppsScriptConfig }>('/api/integrations/apps-script', {
@@ -300,7 +297,7 @@ export const api = {
       body: JSON.stringify(payload),
     }),
 
-  testAppsScript: (payload?: { webAppUrl?: string; secret?: string }) =>
+  testAppsScript: (payload?: { webAppUrl?: string }) =>
     request<{ ok: boolean; result: any; config: AppsScriptConfig }>(
       '/api/integrations/apps-script/test',
       {
